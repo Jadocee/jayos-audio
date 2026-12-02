@@ -1236,8 +1236,11 @@ fn live_master(
 ///
 /// For the source, an `Audio/Sink` answer means a sink's monitor is the
 /// default (see the header), and the source pactl lists for it -- the one a
-/// recorder hears, and the one pipewire-pulse resolves @DEFAULT_SOURCE@ to --
-/// is `<sink>.monitor`.
+/// recorder hears -- is `<sink>.monitor`. pipewire-pulse 1.0.5 resolved its
+/// own @DEFAULT_SOURCE@ to that monitor; 1.6.12 resolves it to nothing, its
+/// get_default() looking for the sink's name among sources alone (RUN in
+/// JayOS's sandbox: `pactl get-default-source` printed the token itself), so
+/// wpctl's answer, translated here, is the one that names it.
 fn default_from_inspect(text: &str, side: Side) -> String {
     let name = node_name_in(text);
     if side == Side::Source && !name.is_empty() && property_in(text, "media.class") == "Audio/Sink"
@@ -1308,13 +1311,24 @@ fn fill_defaults_from_pactl(info: &Value, default_sink: &mut String, default_sou
         return;
     };
     if default_sink.is_empty() {
-        *default_sink =
-            obj.get("default_sink_name").and_then(Value::as_str).unwrap_or("").to_string();
+        *default_sink = named_default(obj.get("default_sink_name"));
     }
     if default_source.is_empty() {
-        *default_source =
-            obj.get("default_source_name").and_then(Value::as_str).unwrap_or("").to_string();
+        *default_source = named_default(obj.get("default_source_name"));
     }
+}
+
+/// A default pactl named, or "" where it named none. pipewire-pulse answers
+/// with its own token, `@DEFAULT_SOURCE@`, where it cannot name the default
+/// (1.6.12, with a sink's monitor as the default source, RUN), and a token is
+/// no node: taken for one, it marked no row and sent [`listed_too_early`] to
+/// list the sources a second time on every poll, since no list can hold it.
+fn named_default(name: Option<&Value>) -> String {
+    let name = name.and_then(Value::as_str).unwrap_or("");
+    if name.len() > 1 && name.starts_with('@') && name.ends_with('@') {
+        return String::new();
+    }
+    name.to_string()
 }
 
 /// Whether `default` names a node that `nodes`, listed a moment earlier, does
@@ -1932,6 +1946,22 @@ id 52, type PipeWire:Interface:Node
         fill_defaults_from_pactl(&info, &mut sink, &mut source);
         assert_eq!(sink, "wpctl_sink");
         assert_eq!(source, "pactl_source");
+    }
+
+    #[test]
+    fn a_default_pactl_answers_with_its_own_token_names_nothing() {
+        // pipewire-pulse 1.6.12 with a sink's monitor as the default source.
+        let info = json!({
+            "default_sink_name": "@DEFAULT_SINK@",
+            "default_source_name": "@DEFAULT_SOURCE@"
+        });
+        let mut sink = String::new();
+        let mut source = String::new();
+        fill_defaults_from_pactl(&info, &mut sink, &mut source);
+        assert_eq!(sink, "");
+        assert_eq!(source, "");
+        // And so no source list is taken again for it.
+        assert!(!listed_too_early(&[json!({"name": "mic"})], &source));
     }
 
     #[test]
