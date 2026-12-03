@@ -43,11 +43,13 @@
 #
 # check.sh is run over STUB suites, not this tree's: the real ones would
 # include this one, which would copy the tree and run check.sh again, without
-# end.
+# end. Nor do the copies run its rust/ step, which would build rust/ in each
+# of them; that step is read instead (at the end).
 #
 # WHAT IT DOES NOT PROVE: that jayos's vendored copy of contract/ matches
-# (jayos's tools/test-easyeffects.sh holds its side), or anything about a
-# real EasyEffects. The overlay case is the only one that needs privileges,
+# (jayos's tools/test-easyeffects.sh holds its side), anything about a real
+# EasyEffects, or that check.sh's rust/ step builds what it should: it is
+# read, not run. The overlay case is the only one that needs privileges,
 # and it was RUN as root here; as an ordinary user it needs unprivileged user
 # namespaces, which is read, not run.
 
@@ -438,6 +440,37 @@ fi
 echo
 echo "tools/check.sh"
 
+# NO COPY STARTS CARGO. check.sh's rust/ step builds rust/, runs its tests
+# and checks its format, and no case below is about it: it is read rather
+# than run, at the end of this file. Run in every copy, it was a build of the
+# workspace in each, and a run of this suite filled the disk it ran on. So
+# the one line that runs it is cut from the copies' check.sh -- the line the
+# read at the end holds the real one to -- and the rest runs as it is.
+mutate "$PRISTINE/tools/check.sh" '/^run "rust\/" rust_checks$/d'
+
+# And a stand-in cargo goes first on the copies' PATH and records each call,
+# so that a copy which reaches cargo after all is a failure (after the cases)
+# rather than a build. It answers 0, so that the one case that says why
+# fails, not every case whose status a failed rust/ step would move. It is
+# believed only once it is the cargo a copy finds and it has recorded a call.
+CARGO_STANDIN="$WORK/cargo-standin"
+mkdir -p "$CARGO_STANDIN"
+printf '%s\n' '#!/usr/bin/env bash' \
+    '{ printf "%s:" "$PWD"; printf " %q" "$@"; printf "\n"; } >> "${0%/*}/calls"' \
+    'exit 0' > "$CARGO_STANDIN/cargo"
+chmod +x "$CARGO_STANDIN/cargo"
+STANDIN=
+seen=$(PATH="$CARGO_STANDIN:$PATH" bash -c 'command -v cargo')
+( cd "$WORK" && PATH="$CARGO_STANDIN:$PATH" cargo --version ) >/dev/null 2>&1
+if [[ "$seen" != "$CARGO_STANDIN/cargo" ]]; then
+    bad "the copies would find cargo at '$seen', not the stand-in; the case that none starts cargo examines nothing"
+elif [[ "$(cat "$CARGO_STANDIN/calls" 2>/dev/null)" != "$WORK: --version" ]]; then
+    bad "the stand-in recorded '$(cat "$CARGO_STANDIN/calls" 2>/dev/null)' for a call of its own; the case that no copy starts cargo examines nothing"
+else
+    STANDIN=ok
+fi
+rm -f "$CARGO_STANDIN/calls"
+
 # A copy whose tests/shell holds stubs exiting with the given statuses, one
 # suite per status, named test-s<status>-<n>.sh.
 stubbed() { # stubbed <status>...: prints the copy's path
@@ -452,8 +485,8 @@ stubbed() { # stubbed <status>...: prints the copy's path
     printf '%s' "$d"
 }
 
-checksh() { # checksh <dir>: OUT and STATUS
-    OUT=$(cd "$1" && TMPDIR="$WORK/tmp" bash tools/check.sh 2>&1)
+checksh() { # checksh <dir>: OUT and STATUS, with the stand-in cargo first on PATH
+    OUT=$(cd "$1" && PATH="$CARGO_STANDIN:$PATH" TMPDIR="$WORK/tmp" bash tools/check.sh 2>&1)
     STATUS=$?
 }
 
@@ -574,12 +607,13 @@ fi
 says "the summary names each case under its suite" \
     "  tests/shell/test-skips.sh: the x case not exercised: no y"
 says "the second as well" "  tests/shell/test-skips.sh: the z case not exercised: no w"
-# The count is of cases, the machine's as well as the stub's: the copy's
-# rust/ step is real, and where no mold is installed it adds a counted case of
-# its own ("linking rust/ with mold not exercised"). This said 2 outright, and
-# the release workflow's first run, for v2.0.0 on a runner with no mold, failed
-# here on 3. So the two this case adds are counted on top of whatever else the
-# summary names.
+# The count is of cases, the stub's and any other step's: the two this case
+# adds are counted on top of whatever else the summary names. It said 2
+# outright while the copies still ran check.sh's rust/ step, and the release
+# workflow's first run, for v2.0.0 on a runner with no mold, failed here on 3,
+# that step's own skip of the link. The copies run no rust/ step now (above),
+# and a step check.sh gains that can skip a case on some machine is counted
+# the same way.
 others=$(sed -n '/^ran, but not every case:$/,$p' <<<"$OUT" | grep -E '^  ' \
          | grep -vc '^  tests/shell/test-skips\.sh: ')
 says "and the last line counts the cases" \
@@ -649,11 +683,23 @@ else
     fi
 fi
 
+# None of the runs above started cargo. A call the stand-in recorded is a
+# copy that reached cargo: with the real one first on its PATH, it would have
+# built rust/ there.
+if [[ "$STANDIN" == ok ]]; then
+    if [[ -s "$CARGO_STANDIN/calls" ]]; then
+        bad "a copy's check.sh started cargo: $(sort -u "$CARGO_STANDIN/calls" | head -3 | tr '\n' ';')"
+    else
+        pass "no copy's check.sh started cargo: the stand-in first on their PATH recorded no call"
+    fi
+fi
+
 # CHECK.SH'S rust/ STEP, read rather than run: running it means a cargo build
 # in every scratch copy, which no case here can afford, and a fake cargo
-# would prove only that the fake was called. So its code lines, comments
-# stripped -- a comment naming `cargo test` is not a run of it -- must build,
-# test and format-check rust/ locked, and the step must be one check.sh runs.
+# would prove only that the fake was called; the copies above run check.sh
+# with it cut. So its code lines, comments stripped -- a comment naming
+# `cargo test` is not a run of it -- must build, test and format-check rust/
+# locked, and the step must be one check.sh runs.
 RUST_STEP=$(sed -n '/^rust_checks() {$/,/^}$/p' "$ROOT/tools/check.sh" | grep -vE '^[[:space:]]*#')
 for want in 'cargo build --locked --workspace' 'cargo test --locked --workspace' 'cargo fmt --all --check'; do
     if grep -qF -- "$want" <<<"$RUST_STEP"; then
