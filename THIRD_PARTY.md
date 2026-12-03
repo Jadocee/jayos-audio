@@ -189,8 +189,9 @@ header says so.
 And from jayos commit `45256e08`, its working branch on 2026-11-11: the two
 programs under `rust/crates/jayos-audio-tools/src/bin/`, byte for byte from its
 `rust/crates/jayos-desktop/src/bin/`; `rust/crates/jayos-core/`'s files but
-`src/lib.rs`, byte for byte from its `rust/crates/jayos-core/`
-(`PROVENANCE.md` there has the sums); `rust/rustfmt.toml`, from its
+`src/lib.rs`, byte for byte from its `rust/crates/jayos-core/`, and since
+refreshed from the later commit `PROVENANCE.md` beside them names, with
+their sums; `rust/rustfmt.toml`, from its
 `rust/rustfmt.toml`; and `tests/shell/test-audio-state.sh`, from its
 `tools/test-audio-state.sh`, with `path_without` from its
 `tools/lib/absent.sh`, the changes listed in the suite's header. The same

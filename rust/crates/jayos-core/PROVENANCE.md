@@ -4,7 +4,7 @@ Every file in this crate but `src/lib.rs` and this one is a copy, byte for
 byte, of JayOS's `rust/crates/jayos-core`: the shared library its helper
 programs are built on. `jayos-audio-state` and `jayos-equalizer-preset` came
 here from JayOS (`../jayos-audio-tools/README.md`), and these are the five of
-its twelve modules they use -- `cli`, `emit`, `paths`, `proc` and `pw_route`,
+its thirteen modules they use -- `cli`, `emit`, `paths`, `proc` and `pw_route`,
 of which only `cli` uses another (`emit`) and `pw_route` another (`paths`).
 
 `src/lib.rs` is not JayOS's: it declares those five and nothing else, and
@@ -13,18 +13,18 @@ leaves out `now_unix`, which neither program calls. Its header says so.
 | | |
 |---|---|
 | Repository | `https://github.com/Jadocee/jayos` |
-| Commit | `9e3f09d3bd7122e3d9498c1accdfa32bc632513d` (2026-11-22) |
+| Commit | `d6da6f9c5f7dc194cde6dd53dd738b8d8148e7bf` (2026-12-03) |
 | Branch it was taken from | `ccr-3147b012-y550t7` |
 | Path there | `rust/crates/jayos-core/` |
 
 | File | sha256 |
 |---|---|
 | `Cargo.toml` | `670d93e5d5130428d7c0f76ffd18acaeceda1d3119c99b8d3e6dc3a97e2f4f26` |
-| `src/cli.rs` | `3842ab6326250ea2dcb2208a9a637eff83472a75a424860286af3157769bad5e` |
+| `src/cli.rs` | `db6fa76edaffca30ea00e79df569c065b3ac279c88c8ba0adbd90cbf67871376` |
 | `src/emit.rs` | `c9ef26b4a3168c3283f2cc3c98a9a0079aa051982f963573c49429b2e83ceb0a` |
-| `src/paths.rs` | `eade904e374bc6c11ab9cfeacc77cac1c5a58b78a4a7b6b3530b38adccbec2e8` |
+| `src/paths.rs` | `48b009544b9294fcdac5d817acfd9f3376f61f8e0304651309993f508346bf45` |
 | `src/proc.rs` | `57a6091627399c710fb5bd470bab5f646c84a1ae6471bdce41fe7c62d6678fe8` |
-| `src/pw_route.rs` | `2fb269db3f894f0a106e02d4b5192c27d7c55fecede6e7e9671862de585228e5` |
+| `src/pw_route.rs` | `1bdf159258162acd0985e16c6aeeff0091154b636ade246cf9308283ef9282bd` |
 
 `Cargo.toml` takes its version, edition, rust-version and licence from the
 workspace, so the same bytes say 2.1.0 here, the package's version, and 1.0.0

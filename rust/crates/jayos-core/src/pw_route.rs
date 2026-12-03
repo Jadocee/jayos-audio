@@ -69,8 +69,8 @@ pub const CHANNELS_OUTPUT: &str = "jayos_channels_output";
 /// The source applications record while noise suppression is on: the playback
 /// side of `jayos-audio denoise host`'s filter-chain, whose capture side
 /// records a microphone (src/jayos-audio, `SOURCE`). Its own level works -- a
-/// stream's software volume, after the plugin -- and that is why it is inert
-/// since 2026-11-19. DeepFilterNet cuts quiet speech on every strength
+/// stream's software volume, after the plugin -- and that is why it is inert.
+/// DeepFilterNet cuts quiet speech on every strength
 /// (docs/DEEPFILTERNET.md, *Quiet speech, measured*), so the level that
 /// decides what survives is the one BEFORE the plugin, the microphone's, and a
 /// slider on this source turned up the speech that was left without bringing
@@ -352,7 +352,7 @@ pub fn denoise_input(state: &str) -> Option<String> {
 }
 
 /// EasyEffects' rc file: `$XDG_CONFIG_HOME/easyeffects/db/easyeffectsrc`, the
-/// 8.x layout config/common/scripts/easyeffects-lib.sh reads as `EE_RC`.
+/// 8.x layout the jayos-audio package's easyeffects-lib.sh reads as `EE_RC`.
 pub fn easyeffects_rc() -> PathBuf {
     crate::paths::config_root().join("easyeffects/db/easyeffectsrc")
 }

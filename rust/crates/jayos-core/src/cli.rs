@@ -121,7 +121,7 @@
 //! named here so this table is the whole list rather than most of it.
 //! jayos-moonlander-osd made the same choice for the same reason, and
 //! jayos-keymapp-layers stood in the first list above; both are the
-//! jayos-moonlander package's since 2026-11-12, and carry a copy of this file.
+//! jayos-moonlander package's now, and carry a copy of this file.
 //!
 //! And the five that hand-roll a parser because `Args` cannot express what
 //! their callers send -- `jayos-controllers`, `jayos-steam-downloads`,
