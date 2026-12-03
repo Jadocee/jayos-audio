@@ -276,7 +276,7 @@ const BUDGET: Duration = Duration::from_secs(5);
 /// whole answer as one string and rewrites its last_state.json cache only
 /// when that string changes (`cache.lastAudioJson` in VolumePopup.qml), so a
 /// reorder is one needless write. The document is compared byte for byte by
-/// tools/test-audio-state.sh, so a reorder has to be made on purpose.
+/// tests/shell/test-audio-state.sh, so a reorder has to be made on purpose.
 ///
 /// The Python's `binary` is gone. It fed an "open the app" button on the
 /// Streams tab that never appeared, because `syncModel` never copied the key
@@ -679,9 +679,9 @@ fn build_state(
     // 5.0 and pavucontrol-qt 1.4 and found no sink-input carrying their id) --
     // and this list is built from sink-inputs alone, so they never reach it
     // (RUN: a parecord carrying pavucontrol's application.id showed up as one
-    // source-output and no sink-input). tools/test-audio-state.sh asserts
-    // source-outputs are never even asked for. A filter on pavucontrol's id
-    // stood here, hiding a stream no server produces.
+    // source-output and no sink-input). tests/shell/test-audio-state.sh
+    // asserts source-outputs are never even asked for. A filter on
+    // pavucontrol's id stood here, hiding a stream no server produces.
     //
     // Save one: the channel sink's playback side (pw_route::CHANNELS_OUTPUT)
     // is a sink-input too, and a row for it would be a slider that moves the
@@ -836,8 +836,8 @@ fn run(program: &str, args: &[&str], limit: Duration) -> Option<String> {
     // microseconds later would hand one more client to a daemon that has
     // already stopped answering, once per remaining call, every poll. Nothing
     // a unit test can see tells the two apart -- a child killed that soon
-    // never runs a line -- so tools/test-audio-state.sh counts the execs under
-    // strace instead.
+    // never runs a line -- so tests/shell/test-audio-state.sh counts the
+    // execs under strace instead.
     if limit.is_zero() {
         return None;
     }
@@ -1586,7 +1586,7 @@ fn main() -> ExitCode {
     // "jayos-audio-state's answer could not be read" for an exit of 0 whose output
     // is not this document. So exiting non-zero here would leave the gone
     // devices on screen under an error that blames the helper.
-    // tools/test-audio-state.sh holds both halves: exit 0, and
+    // tests/shell/test-audio-state.sh holds both halves: exit 0, and
     // `{"outputs":[],"inputs":[],"apps":[],"cookie":""}` byte for byte, when
     // every tool fails.
     emit::json(&state)

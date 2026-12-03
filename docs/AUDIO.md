@@ -399,7 +399,8 @@ lines go, the delay it holds and any "Output underrun" among them.
 
 # EasyEffects, as the desktop drives it
 
-The sections below moved here from JayOS's `docs/AUDIO.md` on 2026-11-11,
+The sections below moved here from JayOS's audio document on 2026-11-11,
+`docs/AUDIO.md` then and `docs/features/AUDIO.md` now,
 with the code they describe: `src/easyeffects.sh` (JayOS's
 `hypr/easyeffects.sh` until then), `src/easyeffects-lib.sh`, and the two
 programs under `rust/crates/jayos-audio-tools`. They are JayOS's words, and

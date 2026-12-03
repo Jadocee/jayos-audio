@@ -5,9 +5,8 @@
 #   tools/release.sh            dry run: the version, the commit, and every refusal
 #   tools/release.sh --apply    the signed tag vVERSION, made, checked and pushed
 #
-# Run by whoever holds the release key, in their checkout, on an up-to-date
-# main, after VERSION
-# says the version to release. docs/RELEASES.md is the account.
+# Run in a checkout that holds the release key, on an up-to-date main, after
+# VERSION says the version to release. docs/RELEASES.md is the account.
 #
 # Exit status: 0 tagged, or would tag; 1 refused, with the reason; 2 could
 # not run -- a bad flag, no checkout, an origin that did not answer.

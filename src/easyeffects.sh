@@ -196,21 +196,21 @@ EXPECTED=(
     "EffectsPipelines inputInactivityTimerEnable true"
 )
 
-# THE SETTINGS SET AWAY FROM EASYEFFECTS' DEFAULTS, since 2026-11-11,
-# written where the rc holds another value or none:
+# THE SETTINGS SET AWAY FROM EASYEFFECTS' DEFAULTS, written where the rc holds
+# another value or none:
 #
 #   processAllInputs        false  no recording through EasyEffects. On, every
 #                                  recording was moved onto easyeffects_source,
 #                                  through the input preset, in EasyEffects' one
 #                                  data thread beside every output effect, and the
 #                                  microphone lagged and cut out in calls with the
-#                                  Effects switch on (docs/AUDIO.md, The microphone
-#                                  leaves EasyEffects). The noise filter is
+#                                  Effects switch on (docs/AUDIO.md, Why the microphone
+#                                  left EasyEffects). The noise filter is
 #                                  jayos-audio's own PipeWire filter-chain now, and
 #                                  needs nothing of EasyEffects
-#   ignorePresetBlocklist   true   since 2026-11-11, so that games stay out of
-#                                  EasyEffects' output effects: a preset
-#                                  loaded leaves the output blocklist as it is. Off,
+#   ignorePresetBlocklist   true   a preset loaded leaves the output blocklist as
+#                                  it is, so the voice applications and games
+#                                  below stay off the effects. Off,
 #                                  EasyEffects puts each preset's own blocklist in its
 #                                  place as it loads it, and an empty one where the
 #                                  preset has none (Manager::load_blocklist,
@@ -228,11 +228,11 @@ WANTED=(
     "Presets ignorePresetBlocklist true"
 )
 
-# The voice-chat applications kept off the output effects, since
-# 2026-11-11: serpantinum-audio's list (its src/exclude.h, read on
-# 2026-11-11), and Element. A call's far end is already
-# processed by the sender and the call's own echo canceller; an equaliser
-# between it and the speakers changes what that canceller hears come back.
+# The voice-chat applications kept off the output effects: serpantinum-audio's
+# list (its src/exclude.h, read on 2026-11-11), and Element. A call's far end
+# is already processed by the sender and the call's own echo canceller; an
+# equaliser between it and the speakers changes what that canceller hears
+# come back.
 # EasyEffects keeps an output stream off its effects when its application.id,
 # application.process.binary or node.name STARTS WITH an entry of [StreamOutputs]
 # blocklist, case and all (NodeManager's app_is_blocklisted in
@@ -245,8 +245,7 @@ WANTED=(
 # into the person's list, never over it: an entry already there is left, and
 # nothing is removed.
 #
-# And, since 2026-11-12, Steam's party and in-game voice chat and Signal,
-# whose output is not routed through EasyEffects either:
+# And Steam's voice chat and Signal's calls, for the same reason:
 #
 #   steamwebhelper     Steam's chat, its party voice chat and the overlay's,
 #                      which Steam's client runs in its web helper, a
@@ -283,10 +282,10 @@ VOICE_APPS=(
     signal-desktop Signal org.signal.Signal
 )
 
-# The games kept off the output effects, since 2026-11-11. A game mixes its own
-# sound for its own speakers and headphones settings, and an equaliser tuned
-# for music moves where its footsteps and its voices sit -- and its effects
-# ride the data thread every other stream's do, where a late cycle is a gap.
+# The games kept off the output effects. A game mixes its own sound for its
+# own speakers and headphones settings, and an equaliser tuned for music moves
+# where its footsteps and its voices sit -- and its effects ride the data
+# thread every other stream's do, where a late cycle is a gap.
 #
 # No property says "game" (PipeWire has none, and EasyEffects matches only the
 # three above), so a game is named two ways:

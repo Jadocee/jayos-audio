@@ -130,8 +130,8 @@ asks whether anything is streaming and where `jayos-audio-state` reads its
 lists -- without it, they come back empty.
 
 JayOS carries a recipe of its own, `pkgbuilds/jayos-audio/PKGBUILD` there,
-that fetches this repository's `main` branch and calls the same
-`packaging/steps.sh`.
+that builds a release of this repository, pinned by tag and by commit
+(`docs/RELEASES.md`), and calls the same `packaging/steps.sh`.
 
 The package replaces jayos-denoise, so pacman offers it in 1.x's place at
 the next upgrade, and provides and conflicts on `libdeep_filter_ladspa`, the

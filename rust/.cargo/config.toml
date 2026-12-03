@@ -1,8 +1,7 @@
 # How this workspace's two programs are linked when cargo is run in rust/:
-# with mold, https://github.com/rui314/mold, since 2026-11-13, as JayOS's
-# Rust is. mold's
-# README measures it ahead of GNU ld, gold and LLD on large programs; that is
-# read, and no timing of this workspace was taken.
+# with mold, https://github.com/rui314/mold, as JayOS's own workspace is.
+# mold's README measures it ahead of GNU ld, gold and LLD on large programs;
+# that is read, and no timing of this workspace was taken.
 #
 # AS A LINK ARGUMENT TO THE C COMPILER, which is the linker rustc drives on this
 # target: `-fuse-ld=mold` has gcc (12.1 or later) or clang run ld.mold in

@@ -36,7 +36,7 @@ jayos's at that commit.** Where the things it names are now:
 
 | jayos at `bf53d6a` | Here |
 |---|---|
-| `pkgbuilds/deepfilternet-ladspa/PKGBUILD`, the recipe, with its `_commit` and its `pkgver` | `packaging/arch/PKGBUILD` names the sources and holds the pin, `_commit=`, on one line; its `pkgver` is `VERSION`'s, written out. jayos builds this package with a recipe of its own, `pkgbuilds/jayos-denoise/PKGBUILD` there, from this repository's `main` branch. Both call `packaging/steps.sh` for every step. |
+| `pkgbuilds/deepfilternet-ladspa/PKGBUILD`, the recipe, with its `_commit` and its `pkgver` | `packaging/arch/PKGBUILD` names the sources and holds the pin, `_commit=`, on one line; its `pkgver` is `VERSION`'s, written out. jayos builds this package with a recipe of its own, `pkgbuilds/jayos-audio/PKGBUILD` there, from a release of this repository that it pins by tag and by commit (`docs/RELEASES.md`). Both call `packaging/steps.sh` for every step. |
 | That recipe's `prepare()`, `build()`, `check()` and `package()` | `packaging/steps.sh checkout` and `fetch`; `build`; `check`; `package` |
 | `config/common/scripts/hypr/denoise.sh`: `strength_params()`, `load_preset`, `set`, `apply` | `src/jayos-denoise`, installed as `/usr/bin/jayos-denoise`, with no settings: `set` and `apply` are told the state and the strength. Not otherwise the same code: it has a `strengths` verb and no `build`, its own remedies, a refusal of a library that will not load, and `apply`'s two failures on stdout. The *MOVED HERE* paragraph at the head of that file lists every difference. jayos kept a `hypr/denoise.sh` at the same path, which reads its settings and calls this. |
 | `config/common/scripts/easyeffects-lib.sh` | `src/easyeffects-lib.sh`, a copy; its header names the two edits |
@@ -733,9 +733,10 @@ recipe -- its bootstrap stage `95-noise-suppression`,
 build button through `app-install.sh` -- and `install.sh`'s warning when the
 plugin is missing. They are jayos's to describe. This repository's own way
 is `makepkg -si` in `packaging/arch` (`README.md`); jayos's is its
-`pkgbuilds/jayos-denoise/PKGBUILD`, which builds this repository's `main`
-through the same `packaging/steps.sh`. Either way the package ends with more
-than the one file named above; `README.md` lists them.*
+`pkgbuilds/jayos-audio/PKGBUILD`, which builds a release of this repository,
+pinned by tag and by commit, through the same `packaging/steps.sh`. Either
+way the package ends with more than the one file named above; `README.md`
+lists them.*
 
 What the recipe does, and what it costs — the numbers are from one build of
 the pinned commit in a sandbox, so treat them as the order of magnitude:

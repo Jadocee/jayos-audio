@@ -360,7 +360,7 @@ fi
 # ── 6. the checkout recipe runs no cargo of its own ─────────────────────────
 #
 # WHY. Two recipes build this package -- packaging/arch/PKGBUILD and jayos's
-# pkgbuilds/jayos-denoise/PKGBUILD -- and the whole point of steps.sh is that
+# pkgbuilds/jayos-audio/PKGBUILD -- and the whole point of steps.sh is that
 # neither spells out a flag. A `cargo build` written into this recipe's
 # build() would be a second copy of guard 5's flags that guard 5 does not
 # read, and the two recipes would build different plugins with nothing

@@ -14,7 +14,7 @@
 # contract written by hand would be a second description of the code, and
 # the two would drift. JayOS vendors a
 # copy of this directory with each file's sha256 (its
-# tools/fixtures/jayos-denoise-contract/PROVENANCE.md), and its suites hold
+# tools/fixtures/jayos-audio-contract/PROVENANCE.md), and its suites hold
 # its wrapper, its popup and its doctor to the copy.
 
 set -uo pipefail
