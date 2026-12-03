@@ -698,16 +698,26 @@ fi
 # in every scratch copy, which no case here can afford, and a fake cargo
 # would prove only that the fake was called; the copies above run check.sh
 # with it cut. So its code lines, comments stripped -- a comment naming
-# `cargo test` is not a run of it -- must build, test and format-check rust/
-# locked, and the step must be one check.sh runs.
+# `cargo test` is not a run of it -- must build, test, run Clippy over every
+# target with its warnings refused, and format-check rust/, locked, and the
+# step must be one check.sh runs.
 RUST_STEP=$(sed -n '/^rust_checks() {$/,/^}$/p' "$ROOT/tools/check.sh" | grep -vE '^[[:space:]]*#')
-for want in 'cargo build --locked --workspace' 'cargo test --locked --workspace' 'cargo fmt --all --check'; do
+for want in 'cargo build --locked --workspace' 'cargo test --locked --workspace' \
+    'cargo clippy --locked --workspace --all-targets -- -D warnings' 'cargo fmt --all --check'; do
     if grep -qF -- "$want" <<<"$RUST_STEP"; then
         pass "check.sh's rust/ step runs $want"
     else
         bad "check.sh's rust/ step does not run $want"
     fi
 done
+# Where Clippy or rustfmt is not installed, each is a counted skip: neither a
+# pass nor a step that could not run.
+if grep -qF '  skip clippy not exercised: cargo clippy is not installed' <<<"$RUST_STEP" \
+   && grep -qF '  skip rustfmt not exercised: cargo fmt is not installed' <<<"$RUST_STEP"; then
+    pass "and where Clippy or rustfmt is not installed, each is a counted skip"
+else
+    bad "check.sh's rust/ step does not count a missing Clippy or rustfmt as a skip"
+fi
 # And links them as rust/.cargo/config.toml says, with mold, where mold is
 # installed: the build and the tests are each run through the one array that
 # an empty RUSTFLAGS goes into, and only where ld.mold is not found, with the
