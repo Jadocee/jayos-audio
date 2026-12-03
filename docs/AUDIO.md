@@ -42,36 +42,21 @@ thread that also runs the music's equaliser, and the second report is what is
 left: the inference, which nothing here has run, is that a late cycle on
 either clock still costs the microphone a cycle.
 
-What the two references do, read on 2026-11-11 (clones of each at that day's
-default branch):
+Two facts sit under the decisions, both read and not run: without rtkit,
+PipeWire's threads run at `SCHED_OTHER` and xrun under load; and a portal
+started before rtkit was installed hands out a budget of zero, which
+module-rt applies as a hard `RLIMIT_RTTIME` of 0, and the kernel kills the
+process once its thread goes real time (*Real time*, below).
 
-- **serpantinum-audio** (`ilyamiro/serpantinum-audio`), the engine behind
-  the Serpantinum shell, replaced EasyEffects with an output engine of its own
-  on PipeWire, and does no microphone effects at all ("microphone effects,
-  which Serpantinum does not do", the shell's
-  `docs/components/serpantinum-audio.md`). Voice-chat applications skip its
-  output effects -- Discord and its PTB and Canary, Vesktop, Equibop, Legcord,
-  ArmCord, WebCord, Zoom, Teams for Linux, by application name or binary, and
-  any stream whose `media.role` is `Communication` or `phone`
-  (`src/exclude.h`) -- each stream decided once, when it appears, so a stream
-  never moves while it plays (its README).
-- **omarchy** installs rtkit, because without it PipeWire's threads run at
-  `SCHED_OTHER` and xrun under load (its issue #9390), and turns module-rt's
-  portal path off for every client, because a portal started before rtkit was
-  installed hands out a budget of zero, which module-rt applies as a hard
-  `RLIMIT_RTTIME` of 0, and the kernel kills the process once its thread goes
-  real time (its migrations `1789747667` and `1790114905`, and
-  `etc/pipewire/client.conf.d/50-omarchy-rtkit.conf`). Its speaker tuning is a
-  filter-chain hosted by a PipeWire process of its own, as a user unit.
-
-The decisions, made on 2026-11-11: the filter moves into a
-filter-chain host of its own, as omarchy hosts its tuning; the Effects switch
-no longer touches the microphone, and EasyEffects is output only; voice-chat
-applications skip EasyEffects' output effects, serpantinum's list and
-Element; and the package is renamed jayos-audio, with a `jayos-denoise`
-command that takes 1.x's verbs. The last two are JayOS's half: its
-`hypr/easyeffects.sh` writes `processAllInputs` false and the output
-blocklist.
+The decisions, made on 2026-11-11: the filter moves into a filter-chain host
+of its own, a PipeWire process under a user unit, with its own data thread;
+the Effects switch no longer touches the microphone, and EasyEffects is
+output only; voice-chat applications skip EasyEffects' output effects,
+serpantinum-audio's list of them (its `src/exclude.h`, read on 2026-11-11)
+and Element; and the package is renamed jayos-audio, with a `jayos-denoise`
+command that takes 1.x's verbs. EasyEffects output only and the voice-chat
+applications' skip are JayOS's half: its `hypr/easyeffects.sh` writes
+`processAllInputs` false and the output blocklist.
 
 ## The noise-suppression host
 
@@ -152,8 +137,8 @@ what each means now, and which five are constant.
 
 `depends=` names rtkit, which Arch's pipewire does not, and the package puts
 `module.rt.args = { rtportal.enabled = false }` in
-`/usr/share/pipewire/client.conf.d/` and `jack.conf.d/`, omarchy's setting:
-every native client, EasyEffects and the host among them, asks rtkit itself.
+`/usr/share/pipewire/client.conf.d/` and `jack.conf.d/`, so that every native
+client, EasyEffects and the host among them, asks rtkit itself.
 The host's own configuration sets the same in its module-rt arguments,
 because `pipewire -c` reads its file and not `client.conf.d`. PipeWire's
 `pipewire.conf` and `pipewire-pulse.conf` are not changed: the daemon starts
@@ -203,11 +188,11 @@ either way. JayOS shipped the file in `~/.config` and the helper as
 
 ## Balance, mono and left/right swap
 
-The review of Serpantinum on 2026-11-14 (JayOS's `docs/REVIEW.md`) found
-three settings JayOS lacked and left them here, as the audio's: balance, mono,
-and the two channels swapped -- for a person who hears better on one side, or
-with one ear. `jayos-audio channels set mono=on|off swap=on|off
-balance=<-100..100>` takes any of them; JayOS's settings hand all three over
+A review on 2026-11-14 (JayOS's `docs/REVIEW.md`) found three settings
+JayOS lacked and left them here, as the audio's: balance, mono, and the two
+channels swapped -- for a person who hears better on one side, or with one
+ear. `jayos-audio channels set mono=on|off swap=on|off balance=<-100..100>`
+takes any of them; JayOS's settings hand all three over
 (its `hypr/audio-channels.sh`).
 
 **Where it happens.** A second filter-chain host, `jayos-audio channels host`
@@ -399,7 +384,8 @@ lines go, the delay it holds and any "Output underrun" among them.
 
 # EasyEffects, as the desktop drives it
 
-The sections below moved here from JayOS's `docs/AUDIO.md` on 2026-11-11,
+The sections below moved here from JayOS's audio document on 2026-11-11,
+`docs/AUDIO.md` then and `docs/features/AUDIO.md` now,
 with the code they describe: `src/easyeffects.sh` (JayOS's
 `hypr/easyeffects.sh` until then), `src/easyeffects-lib.sh`, and the two
 programs under `rust/crates/jayos-audio-tools`. They are JayOS's words, and
@@ -627,10 +613,10 @@ each of the three may spell it: Discord, its PTB and Canary, Vesktop,
 Equibop, Legcord, ArmCord, WebCord, Zoom, Teams for Linux and Element, by
 binary, Flatpak id and the node name PipeWire gives a stream from its
 `application.name`, and WebRTC's own `WEBRTC VoiceEngine` and Zoom's `ZOOM
-VoiceEngine`. EasyEffects has no rule by `media.role`, so serpantinum's skip
-of every call-role stream has no equivalent here. The list is merged into the
-person's, never over it: their entries stay first and as written, an entry of
-ours already there is not added again, and nothing is removed.
+VoiceEngine`. EasyEffects has no rule by `media.role`, so serpantinum-audio's
+skip of every call-role stream has no equivalent here. The list is merged
+into the person's, never over it: their entries stay first and as written,
+an entry of ours already there is not added again, and nothing is removed.
 
 **Steam's voice chat and Signal**, since 2026-11-12: Steam's party and
 in-game voice chat, and Signal, are not routed through EasyEffects for their

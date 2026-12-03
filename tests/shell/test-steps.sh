@@ -62,10 +62,9 @@ WORK=$(realpath "$WORK")
 # (below, with the check cases). Made here rather than beside those cases:
 # making it is the one thing after the tool list above that can still say
 # "could not run", and here it says so before any case has counted. Made
-# where the check cases are, its exit 2 came after the thirty-six
-# assertions of the pin, checkout, fetch and build cases had run (counted
-# on 2026-10-04), so a failure among them reached tools/check.sh as "not
-# exercised".
+# where the check cases are, its exit 2 came after the assertions of the
+# pin, checkout, fetch and build cases had run, thirty-six of them then, so
+# a failure among them reached tools/check.sh as "not exercised".
 PLUG="$WORK/plugin"
 SO="$PLUG/target/release/libdeep_filter_ladspa.so"
 mkdir -p "$PLUG/models" "$PLUG/target/release" "$WORK/m/full" "$WORK/m/ll"
@@ -617,7 +616,7 @@ make_so "$WORK/so.ll" "$WORK/ll.tar.gz"
 make_so "$WORK/so.cut" "$WORK/full.cut"
 
 # The feature trees: `cargo tree --frozen -e features -p deep-filter-ladspa
-# -i deep_filter`, RUN against the fork at the pin on 2026-10-03 -- the
+# -i deep_filter`, RUN against the fork at the pin -- the
 # first with --no-default-features, as steps.sh asks, the second without,
 # which is what a build that lost the flag resolves. Only the checkout's
 # path is changed.

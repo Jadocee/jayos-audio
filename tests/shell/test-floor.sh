@@ -21,9 +21,9 @@
 # with the drop-in and without.
 #
 # Ported from JayOS's tools/test-pulse-latency.sh, where the drop-in and its
-# helper lived until jayos-audio 2.0.0. RUN there on 2026-11-07, and here on
-# 2026-11-11, in a container with PipeWire 1.0.5, WirePlumber 0.4.17 and
-# pipewire-pulse: without the drop-in the recording was given 480/48000 and the
+# helper lived until jayos-audio 2.0.0. RUN there, and again here, in a
+# container with PipeWire 1.0.5, WirePlumber 0.4.17 and pipewire-pulse:
+# without the drop-in the recording was given 480/48000 and the
 # graph ran at 256 frames; with it, 1024/48000 and 1024; a 10 ms playback was
 # given 128/48000 either way. WirePlumber 0.5's half of the box's
 # configuration is read from its src/config/wireplumber.conf, not run.

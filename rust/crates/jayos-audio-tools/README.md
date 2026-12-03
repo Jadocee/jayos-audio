@@ -8,7 +8,7 @@ what was there: not one line was changed to build them here, because the
 library they use, `jayos-core`, is vendored beside them under the name they
 already call it by (`../jayos-core/PROVENANCE.md`).
 
-| Program | sha256 at that commit, and here |
+| Program | sha256 at that commit |
 |---|---|
 | `src/bin/jayos-audio-state.rs` | `b5757fb3e03ca3409417e9c8d3bd9f1bb7dc9387f1dbb42854e382e27552e544` |
 | `src/bin/jayos-equalizer-preset.rs` | `b8baf5dc8a1595561bc0c4a9c69d425cd94a03fb39d5d91e665358113dc4bf62` |

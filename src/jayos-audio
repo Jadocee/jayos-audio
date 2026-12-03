@@ -51,9 +51,9 @@
 # microphone lagged and cut out in calls (docs/AUDIO.md, *Why the
 # microphone left EasyEffects*). Now the filter is a PipeWire filter-chain in a
 # process of its own, as the DeepFilterNet fork documents
-# (ladspa/filter-chain-configs/deepfilter-mono-source.conf) and as omarchy
-# hosts its speaker tuning: its own data thread, real time from rtkit, mono,
-# and EasyEffects is not in the microphone's path at all.
+# (ladspa/filter-chain-configs/deepfilter-mono-source.conf): its own data
+# thread, real time from rtkit, mono, and EasyEffects is not in the
+# microphone's path at all.
 #
 # THE HOST. jayos-audio-denoise.service runs `jayos-audio denoise host`, which
 # writes the host's configuration -- the strength's controls and the microphone
@@ -82,12 +82,12 @@
 # `channels set`.
 #
 # THE CHANNEL SINK. Balance, mono and left/right swap, for a person who hears
-# better on one side or with one ear: Serpantinum's audio settings have the
-# three, and JayOS had none (its docs/REVIEW.md, the review of Serpantinum,
-# 2026-11-14). A second filter-chain host, jayos-audio-channels.service, makes
-# a stereo sink, jayos_channels_sink, whose two inputs each feed two of
-# PipeWire's builtin mixers, one per output channel; the four gains are the
-# adjustments, set live with pw-cli as `denoise strength` sets the filter's.
+# better on one side or with one ear: JayOS had none of the three, and a
+# review in its docs/REVIEW.md left them to this package. A second
+# filter-chain host, jayos-audio-channels.service, makes a stereo sink,
+# jayos_channels_sink, whose two inputs each feed two of PipeWire's builtin
+# mixers, one per output channel; the four gains are the adjustments, set
+# live with pw-cli as `denoise strength` sets the filter's.
 # While any of the three is on the sink is the default output, so everything
 # plays through it -- EasyEffects too, which follows the default -- and its
 # playback side plays on the device the person chose (target.object), which
@@ -236,16 +236,15 @@ filter_chain_module() {
 #
 # A PipeWire client that hosts one filter-chain and nothing else. Its own
 # file, not PipeWire's filter-chain.conf, which merges every fragment in
-# filter-chain.conf.d/ and would host a person's other filters here too, as
-# omarchy's filter-chain-host.conf says of the same choice. The modules are
-# the minimum a filter-hosting client needs, from PipeWire's filter-chain.conf.
+# filter-chain.conf.d/ and would host a person's other filters here too. The
+# modules are the minimum a filter-hosting client needs, from PipeWire's
+# filter-chain.conf.
 #
 # module-rt asks rtkit directly: a portal that started before rtkit was
 # installed reports a real-time budget of zero, which module-rt applies as a
 # hard RLIMIT_RTTIME of 0 while rtkit still makes the thread real time, and the
-# kernel then kills the process as soon as audio runs (omarchy's migration
-# 1790114905, read). The package depends on rtkit, which Arch's pipewire does
-# not.
+# kernel then kills the process as soon as audio runs (read, not run). The
+# package depends on rtkit, which Arch's pipewire does not.
 #
 # Mono, deep_filter_mono: a microphone is one channel, and EasyEffects fed it
 # to the stereo instance twice over, two models' work for one voice. 48 kHz,
@@ -264,8 +263,8 @@ filter_chain_module() {
 # powers sit on a fixed floor, log10(power + 1e-10) after its 1/960 analysis
 # scale (feat_erb in the fork's libDF/src/lib.rs), about where a band of
 # white noise at -65 dBFS lands, and the soft consonants of speech much
-# louder than that reach it. Measured on 2026-11-19, the plugin run in real
-# time at a 1024-frame quantum over speech 6 dB above its noise
+# louder than that reach it. Measured with the plugin run in real time at a
+# 1024-frame quantum over speech 6 dB above its noise
 # (docs/DEEPFILTERNET.md, *Quiet speech, measured*): speech at -59 dBFS
 # (active level) lost 95 % of its frames on balanced and maximum with no
 # gain, and 4 to 6 % with 12 dB; at -64, 5 % with 12 dB. The plugin is not
@@ -979,8 +978,7 @@ floor_report() { # floor_report <restart: 0|1>
 # Whether each audio process has a thread at SCHED_FIFO or SCHED_RR, and the
 # hard RLIMIT_RTTIME it carries. A process with no real-time thread runs its
 # audio at the scheduler's pleasure, and late cycles are gaps; one with a hard
-# RTTIME of 0 is killed the moment a thread goes real time (omarchy's
-# migrations 1789747667 and 1790114905, read).
+# RTTIME of 0 is killed the moment a thread goes real time (read, not run).
 realtime() {
     local name pid cls limit rtkit=no found=0
     if systemctl is-active --quiet rtkit-daemon.service 2>/dev/null; then rtkit=active

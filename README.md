@@ -130,8 +130,8 @@ asks whether anything is streaming and where `jayos-audio-state` reads its
 lists -- without it, they come back empty.
 
 JayOS carries a recipe of its own, `pkgbuilds/jayos-audio/PKGBUILD` there,
-that fetches this repository's `main` branch and calls the same
-`packaging/steps.sh`.
+that builds a release of this repository, pinned by tag and by commit
+(`docs/RELEASES.md`), and calls the same `packaging/steps.sh`.
 
 The package replaces jayos-denoise, so pacman offers it in 1.x's place at
 the next upgrade, and provides and conflicts on `libdeep_filter_ladspa`, the
@@ -171,8 +171,9 @@ jq, git, gzip, tar, od or cmp) -- which is not the same answer as clean and
 is not reported as one. It does not build the plugin: the plugin's proofs
 are `packaging/steps.sh check`, which makepkg runs as the recipe's
 `check()`. It does build `rust/`, where cargo is installed -- the two
-programs, their unit tests and rustfmt's check, then `test-audio-state.sh`
-over that build -- and says "not exercised" for that step where it is not.
+programs, their unit tests, Clippy's check with its warnings refused and
+rustfmt's, then `test-audio-state.sh` over that build -- and says "not
+exercised" for that step where it is not.
 
 ## Licence
 
