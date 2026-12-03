@@ -140,20 +140,15 @@ licence files above. `docs/DEEPFILTERNET.md` cites it for facts: its release
 and commit dates, its plugin's blocking real-time callback and issue #661,
 and the paper behind the model (Schröter et al.).
 
-## basecamp/omarchy (MIT) -- one rule adapted, the rest cited
+## basecamp/omarchy (MIT) -- one rule adapted
 
 `share/wireplumber/wireplumber.conf.d/50-alsa-soft-mixer.conf`'s rule -- every
 `alsa_card.*` device gets `api.alsa.soft-mixer = true` -- is omarchy's
 `default/wireplumber/wireplumber.conf.d/alsa-soft-mixer.conf`, by way of
 JayOS, which took it with its own comment and a narrower account of
 Bluetooth; read against omarchy's default branch on 2026-11-11. omarchy's
-`LICENSE` is the MIT licence, "Copyright (c) David Heinemeier Hansson". The
-rest is cited, not copied: `share/pipewire/client.conf.d/60-jayos-audio-rt.conf`
-and its JACK twin set the one key omarchy's `etc/pipewire/client.conf.d/` and
-`jack.conf.d/50-omarchy-rtkit.conf` set, for the reason its migrations
-`1789747667` and `1790114905` and its issue #9390 give; the host's unit
-follows the shape of its `default/systemd/user/omarchy-speaker-tuning.service`
-(`docs/AUDIO.md`).
+`LICENSE` is the MIT licence, "Copyright (c) David Heinemeier Hansson".
+Nothing else of it is copied here.
 
 ## Facts and quoted prose from other projects (no code copied)
 
@@ -161,7 +156,7 @@ follows the shape of its `default/systemd/user/omarchy-speaker-tuning.service`
 |---|---|---|
 | [wwmm/easyeffects](https://github.com/wwmm/easyeffects) | GPL-3.0-or-later: `LICENSE` at v8.2.9 is the GPL version 3, and `src/local_server.cpp`'s header at v8.2.9 says "either version 3 of the License, or (at your option) any later version" (both read on 2026-10-03) | Facts, each cited where it is used, mostly in `src/easyeffects-lib.sh` and `docs/DEEPFILTERNET.md`: the socket's path and line format, what each line is answered with and from which version, the 8.x layout of presets and settings, the preset's keys and plugin index, the LADSPA search list, the control ports' ranges. Two quoted phrases: "does not seem to destroy its threads properly", from `src/deepfilternet.cpp:97` at v8.2.9 (in `src/jayos-denoise` and `docs/DEEPFILTERNET.md`), and "active only when our window is opened", from `src/contents/kcfg/easyeffects_db.kcfg:51` at v8.2.9 (in `src/easyeffects-lib.sh`). `tests/shell/test-engine.sh`'s fake daemon is modelled on `src/local_server.cpp`, not copied from it. |
 | [ismailivanov/DeepFilterNetPlus](https://github.com/ismailivanov/DeepFilterNetPlus) | MIT OR Apache-2.0, above | Beyond what is built: its `docs/LADSPA_OVERLOAD_REPORT.md`, for why upstream's plugin can stall, its plugin's log line "Output underrun, increasing processing latency" (`ladspa/src/lib.rs:543` at the pin), and `ladspa/filter-chain-configs/deepfilter-mono-source.conf`, the filter-chain source the host's configuration follows in shape (`src/jayos-audio`) |
-| [ilyamiro/serpantinum-audio](https://github.com/ilyamiro/serpantinum-audio) and the Serpantinum shell | serpantinum-audio: AGPL-3.0 (its `LICENSE`, read on 2026-11-11); nothing of it is copied, and application names are facts | Facts, in `docs/AUDIO.md`: that it is an output engine on PipeWire, its list of voice-chat applications and call roles that skip it (`src/exclude.h`), that each stream is decided once (its README), and one quoted phrase, "microphone effects, which Serpantinum does not do", from the shell's `docs/components/serpantinum-audio.md`; read on 2026-11-11 |
+| [ilyamiro/serpantinum-audio](https://github.com/ilyamiro/serpantinum-audio) | AGPL-3.0 (its `LICENSE`, read on 2026-11-11); nothing of it is copied, and application names are facts | Facts, in `docs/AUDIO.md` and `src/easyeffects.sh`: its list of voice-chat applications, and of the call roles, that skip its output effects (`src/exclude.h`), read on 2026-11-11 |
 | [PipeWire](https://gitlab.freedesktop.org/pipewire/pipewire) and [WirePlumber](https://gitlab.freedesktop.org/pipewire/wireplumber) | MIT, PipeWire with parts taken from PulseAudio under the LGPL (each project's `LICENSE`) | Facts, each cited where it is used in `src/jayos-audio`, `share/` and `docs/AUDIO.md`: module-rt's portal-then-rtkit order, pipewire-pulse's record buffer attributes, `pulse.min.frag`, drop-in order, and WirePlumber 0.5.19's linking rules |
 
 ## Jadocee/jayos -- where this repository's code came from

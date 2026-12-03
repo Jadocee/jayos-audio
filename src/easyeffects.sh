@@ -241,9 +241,9 @@ WANTED=(
 # PipeWire gives a stream from its application.name (pw_stream_new in
 # src/pipewire/stream.c, read), and the voice engine WebRTC names its own
 # PulseAudio client after. EasyEffects has no rule by media.role, so
-# serpantinum's skip of every call-role stream has no equivalent here. Merged
-# into the person's list, never over it: an entry already there is left, and
-# nothing is removed.
+# serpantinum-audio's skip of every call-role stream has no equivalent here.
+# Merged into the person's list, never over it: an entry already there is
+# left, and nothing is removed.
 #
 # And Steam's voice chat and Signal's calls, for the same reason:
 #
