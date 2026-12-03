@@ -45,7 +45,7 @@ FLOOR_DB = -50.0               # the strengths set's quiet room, RMS dBFS
 
 # The two clips, by the name the fork gives them, and what each must hash to.
 # A clip that changed under its name is a different measurement; these are
-# the bytes the published tables were measured on (2026-11-19).
+# the bytes the tables in docs/DEEPFILTERNET.md were measured on.
 ASSETS = {
     "speech": ("clean_freesound_33711.wav", "2d885e9f45c0f9381aee09a397ecd160aff1875ffb75ebe2217d21c3511b0d5d"),
     "noise": ("noise_freesound_2530.wav", "cc774d58170fc5b8f143345ef8ff31583feef71f23f447336fdd56c8478d8a8a"),
@@ -194,7 +194,7 @@ def run_one(exe, plugin, work, quantum, strength, case):
 
 def delay_of(out, ref):
     # The plugin's delay, by cross-correlation over the speech: 80.7 ms
-    # (3872 samples) in every run on 2026-11-19.
+    # (3872 samples) in every run behind docs/DEEPFILTERNET.md's tables.
     a, b = out[LEAD:], ref[LEAD:]
     n = 1 << int(np.ceil(np.log2(len(a) + len(b))))
     c = np.fft.irfft(np.fft.rfft(a, n) * np.conj(np.fft.rfft(b, n)), n)

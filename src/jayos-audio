@@ -263,8 +263,8 @@ filter_chain_module() {
 # powers sit on a fixed floor, log10(power + 1e-10) after its 1/960 analysis
 # scale (feat_erb in the fork's libDF/src/lib.rs), about where a band of
 # white noise at -65 dBFS lands, and the soft consonants of speech much
-# louder than that reach it. Measured on 2026-11-19, the plugin run in real
-# time at a 1024-frame quantum over speech 6 dB above its noise
+# louder than that reach it. Measured with the plugin run in real time at a
+# 1024-frame quantum over speech 6 dB above its noise
 # (docs/DEEPFILTERNET.md, *Quiet speech, measured*): speech at -59 dBFS
 # (active level) lost 95 % of its frames on balanced and maximum with no
 # gain, and 4 to 6 % with 12 dB; at -64, 5 % with 12 dB. The plugin is not

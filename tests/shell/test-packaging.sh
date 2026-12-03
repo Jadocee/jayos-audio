@@ -215,7 +215,7 @@ done
 # reports three things: a command run, a command only probed with
 # `command -v`, and a command word it cannot name because it is an expansion
 # -- which no row below could tie to a package, so any is a failure. What it
-# is NOT: a shell parser. RUN on 2026-10-04 with a stand-in command (curl)
+# is NOT: a shell parser. RUN with a stand-in command (curl)
 # in each place: in a comment, in a double-quoted message after its `;`, in
 # a heredoc and in a for-list it is not read as run; after $(, inside
 # "$( )", |, &&, if and then, a case arm, [[ -n "$( )" ]], ${x:-$( )}, the

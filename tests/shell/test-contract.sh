@@ -81,9 +81,9 @@ skip() { printf '  skip %s\n' "$1"; SKIP=$((SKIP + 1)); }
 
 # This tree without .git, without what makepkg leaves in packaging/arch --
 # the fork's clone and its target/ run to gigabytes -- and without rust/target,
-# the programs' build, about 400 MB after one debug and one release build
-# (measured on 2026-11-12), copied again for every case below. contract.sh
-# and check.sh read none of it.
+# the programs' build, measured at about 400 MB after one debug and one
+# release build, copied again for every case below. contract.sh and check.sh
+# read none of it.
 # A tree without the two scripts under test is a defect in the tree (1); a
 # copy that came out without them is this suite failing to start (2).
 for f in tools/contract.sh tools/check.sh; do

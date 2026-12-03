@@ -486,7 +486,7 @@ fn is_named(node: &Value, target: &str) -> bool {
 /// (media/audio/pulse/pulse_util.cc); and WebRTC's "playStream", which every
 /// call through its PulseAudio device carries -- Discord's among them
 /// (modules/audio_device/linux/audio_device_pulse_linux.cc). Each READ in its
-/// project's source on 2026-10-27, and each is the stream name pactl lists as
+/// project's source, and each is the stream name pactl lists as
 /// `media.name`. Compared whole and as written: they are constants in code.
 const STREAM_PLACEHOLDERS: [&str; 4] =
     ["AudioStream", "AudioCallbackDriver", "Playback", "playStream"];

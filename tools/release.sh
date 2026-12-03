@@ -14,10 +14,11 @@
 # WHAT A RELEASE IS FOR. JayOS's recipe, pkgbuilds/jayos-audio/PKGBUILD in
 # that repository, builds the release it pins -- this tag, and the commit it
 # names -- and JayOS's suites hold its wrappers, popup and doctor to that
-# release's contract/, vendored by its tools/jayos-audio-release.sh. Until
-# 2026-11-12 the recipe built whatever main held at the moment of the build,
-# so two machines that built a day apart could hold two packages under one
-# version, and JayOS's contract copy could name a commit main had moved past.
+# release's contract/, vendored by its tools/jayos-audio-release.sh. Before
+# the recipe pinned a release it built whatever main held at the moment of the
+# build, so two machines that built a day apart could hold two packages under
+# one version, and JayOS's contract copy could name a commit main had moved
+# past.
 #
 # A DRY RUN BY DEFAULT, like JayOS's tools/release.sh and its installers: it
 # says the version and every refusal it would make, and changes nothing but

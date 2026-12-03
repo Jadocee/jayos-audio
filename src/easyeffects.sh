@@ -229,7 +229,7 @@ WANTED=(
 )
 
 # The voice-chat applications kept off the output effects: serpantinum-audio's
-# list (its src/exclude.h, read on 2026-11-11), and Element. A call's far end
+# list (its src/exclude.h, read), and Element. A call's far end
 # is already processed by the sender and the call's own echo canceller; an
 # equaliser between it and the speakers changes what that canceller hears
 # come back.
@@ -256,7 +256,7 @@ WANTED=(
 #   Signal             builder's own Electron at
 #   org.signal.Signal  /usr/lib/signal-desktop/signal-desktop (its PKGBUILD's
 #                      package(), and the signal-desktop.sh it installs in
-#                      /usr/bin, read on 2026-11-12), so the binary is its
+#                      /usr/bin, read), so the binary is its
 #                      name; Signal, the application.name Electron gives its
 #                      PulseAudio client, from which its node is named; and
 #                      the Flatpak's id. A call's engine, RingRTC, is
@@ -357,7 +357,7 @@ EE_LOGIN_ENTRY="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/com.github.wwmm.easy
 #
 # KConfig writes `key=value` and only for a value that is not the default
 # (the lib's ee_rc_get), and reads more than it writes. Read in KConfig's
-# master on 2026-10-17: each line is trimmed, the key is what comes before
+# master: each line is trimmed, the key is what comes before
 # the first `=`, trimmed, with `[$i]`-style options after it, and a key with
 # a locale, `key[de]`, is another entry (KConfigIniBackend::parseConfig in
 # src/core/kconfigini.cpp); a bool is false spelled false, no, off or 0 in
@@ -1124,14 +1124,14 @@ case "${1:-status}" in
         # doctor's EasyEffects section): as the default, their volume and mute
         # reach nothing the shell's controls act on, and an application that
         # mutes "the default microphone" mutes no one. The doctor said so and
-        # printed `pactl set-default-...` to type; reported on 2026-10-30 that
-        # the install should do it. The device is what jayos-audio-state
-        # names behind EasyEffects' node -- the one the shell's controls and
-        # keys act on.
+        # printed `pactl set-default-...` to type; the install does it now,
+        # so that nobody has to. The device is what jayos-audio-state names
+        # behind EasyEffects' node -- the one the shell's controls and keys
+        # act on.
         #
         # WHERE IT NAMES NONE, the hardware device the session ranks first.
-        # Reported on 2026-11-02 from the doctor: "the device behind it could
-        # not be found", and the install changed nothing, so the input stayed
+        # Before, where the doctor said "the device behind it could not be
+        # found", the install changed nothing, so the input stayed
         # EasyEffects' own and every input control in the shell moved nothing.
         # Nothing names it while EasyEffects has unlinked its filters and its
         # record names no device, which is the case after it was itself made
@@ -1279,7 +1279,7 @@ case "${1:-status}" in
         # there is none -- a desktop with no microphone, or headphones in a
         # profile that carries none -- EasyEffects' own source is the only
         # input there is, and a default nothing can replace is no fault to
-        # report (reported on 2026-11-03).
+        # report.
         [[ "${2:-}" == sink || "${2:-}" == source ]] || { echo "usage: $(basename "$0") best-device sink|source" >&2; exit 2; }
         command -v pactl >/dev/null 2>&1 || { echo "pactl is not installed" >&2; exit 2; }
         command -v jq >/dev/null 2>&1 || { echo "jq is not installed" >&2; exit 2; }
