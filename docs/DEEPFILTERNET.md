@@ -439,11 +439,11 @@ one move per row. *[It was a button that cycled through them until
 
 ### Quiet speech, measured
 
-Measured on 2026-11-19, after a report that maximum asked for louder speech,
-closer to the microphone. What it found: **how much speech survives depends
-on how loud it reaches the plugin, and much less on the strength.** Every
-strength keeps speech down to about -54 dBFS. Five dB below that, every
-strength cuts most of it.
+Measured on 2026-11-19, to learn whether maximum asks for louder speech,
+closer to the microphone, than the other strengths. What it found: **how
+much speech survives depends on how loud it reaches the plugin, and much
+less on the strength.** Every strength keeps speech down to about -54
+dBFS. Five dB below that, every strength cuts most of it.
 
 How. 2.0.1's `libdeep_filter_ladspa.so` ran in an Arch container under a
 small LADSPA host. The host handed it one 1024-frame quantum per real-time
@@ -508,8 +508,7 @@ What that says about maximum:
   24 dB down, faint but there. Balanced returns it 70 dB down, and maximum
   does not return it at all; either way it is gone.
 - So a microphone that brings speech in near -55 dBFS loses words on
-  balanced as on maximum. That maximum was the strength the report named may
-  be because it was the one in use; this measurement cannot tell.
+  balanced as on maximum.
 
 Why level matters at all (read and computed, not run). The model reads the
 following:
