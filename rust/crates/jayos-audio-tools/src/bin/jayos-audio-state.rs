@@ -276,7 +276,7 @@ const BUDGET: Duration = Duration::from_secs(5);
 /// whole answer as one string and rewrites its last_state.json cache only
 /// when that string changes (`cache.lastAudioJson` in VolumePopup.qml), so a
 /// reorder is one needless write. The document is compared byte for byte by
-/// tools/test-audio-state.sh, so a reorder has to be made on purpose.
+/// tests/shell/test-audio-state.sh, so a reorder has to be made on purpose.
 ///
 /// The Python's `binary` is gone. It fed an "open the app" button on the
 /// Streams tab that never appeared, because `syncModel` never copied the key
@@ -486,7 +486,7 @@ fn is_named(node: &Value, target: &str) -> bool {
 /// (media/audio/pulse/pulse_util.cc); and WebRTC's "playStream", which every
 /// call through its PulseAudio device carries -- Discord's among them
 /// (modules/audio_device/linux/audio_device_pulse_linux.cc). Each READ in its
-/// project's source on 2026-10-27, and each is the stream name pactl lists as
+/// project's source, and each is the stream name pactl lists as
 /// `media.name`. Compared whole and as written: they are constants in code.
 const STREAM_PLACEHOLDERS: [&str; 4] =
     ["AudioStream", "AudioCallbackDriver", "Playback", "playStream"];
@@ -679,9 +679,9 @@ fn build_state(
     // 5.0 and pavucontrol-qt 1.4 and found no sink-input carrying their id) --
     // and this list is built from sink-inputs alone, so they never reach it
     // (RUN: a parecord carrying pavucontrol's application.id showed up as one
-    // source-output and no sink-input). tools/test-audio-state.sh asserts
-    // source-outputs are never even asked for. A filter on pavucontrol's id
-    // stood here, hiding a stream no server produces.
+    // source-output and no sink-input). tests/shell/test-audio-state.sh
+    // asserts source-outputs are never even asked for. A filter on
+    // pavucontrol's id stood here, hiding a stream no server produces.
     //
     // Save one: the channel sink's playback side (pw_route::CHANNELS_OUTPUT)
     // is a sink-input too, and a row for it would be a slider that moves the
@@ -768,6 +768,11 @@ fn master_rows(
              the device's it plays on, and that device could not be found",
             default.name
         )),
+        None if default.name == pw_route::DENOISE_SOURCE => Err(format!(
+            "the default {noun}, {}, is jayos-audio's noise suppression, whose level that \
+             counts is the microphone's it records, and that microphone could not be found",
+            default.name
+        )),
         None => Err(format!(
             "the default {noun}, {}, is one of EasyEffects' virtual devices, whose own level \
              and mute reach nothing, and the device behind it could not be found",
@@ -776,25 +781,40 @@ fn master_rows(
     }
 }
 
+/// The records [`behind`] falls back on, each read at most once per poll
+/// however many sides need it: EasyEffects' rc, and jayos-audio's
+/// channels.state and denoise.state.
+#[derive(Default)]
+struct Records {
+    rc: Option<String>,
+    channels: Option<String>,
+    denoise: Option<String>,
+}
+
+impl Records {
+    fn read() -> Self {
+        Records {
+            rc: std::fs::read_to_string(pw_route::easyeffects_rc()).ok(),
+            channels: std::fs::read_to_string(pw_route::channels_state()).ok(),
+            denoise: std::fs::read_to_string(pw_route::denoise_state()).ok(),
+        }
+    }
+}
+
 /// The device behind an inert default: the link graph first, then the record
 /// of whoever made the device. EasyEffects' rc, which is all there is while its
-/// inactivity timer has unlinked the filters; and for jayos-audio's channel
-/// sink its own channels.state, which is all there is while its host restarts
-/// onto another device. `dump`, `rc` and `channels` are what pw-dump printed
-/// and what the two files hold, each asked for at most once per poll however
-/// many sides need them.
-fn behind(
-    name: &str,
-    side: Side,
-    dump: &Value,
-    rc: Option<&str>,
-    channels: Option<&str>,
-) -> Option<String> {
+/// inactivity timer has unlinked the filters; for jayos-audio's channel sink
+/// its own channels.state, and for its noise suppression its denoise.state,
+/// which are all there is while a host restarts onto another device. `dump` is
+/// what pw-dump printed.
+fn behind(name: &str, side: Side, dump: &Value, records: &Records) -> Option<String> {
     pw_route::device_behind(dump, name, side).or_else(|| {
         if name == pw_route::CHANNELS_SINK {
-            channels.and_then(pw_route::channels_output)
+            records.channels.as_deref().and_then(pw_route::channels_output)
+        } else if name == pw_route::DENOISE_SOURCE {
+            records.denoise.as_deref().and_then(pw_route::denoise_input)
         } else {
-            rc.and_then(|text| pw_route::easyeffects_device(text, side))
+            records.rc.as_deref().and_then(|text| pw_route::easyeffects_device(text, side))
         }
     })
 }
@@ -816,8 +836,8 @@ fn run(program: &str, args: &[&str], limit: Duration) -> Option<String> {
     // microseconds later would hand one more client to a daemon that has
     // already stopped answering, once per remaining call, every poll. Nothing
     // a unit test can see tells the two apart -- a child killed that soon
-    // never runs a line -- so tools/test-audio-state.sh counts the execs under
-    // strace instead.
+    // never runs a line -- so tests/shell/test-audio-state.sh counts the
+    // execs under strace instead.
     if limit.is_zero() {
         return None;
     }
@@ -1216,8 +1236,11 @@ fn live_master(
 ///
 /// For the source, an `Audio/Sink` answer means a sink's monitor is the
 /// default (see the header), and the source pactl lists for it -- the one a
-/// recorder hears, and the one pipewire-pulse resolves @DEFAULT_SOURCE@ to --
-/// is `<sink>.monitor`.
+/// recorder hears -- is `<sink>.monitor`. pipewire-pulse 1.0.5 resolved its
+/// own @DEFAULT_SOURCE@ to that monitor; 1.6.12 resolves it to nothing, its
+/// get_default() looking for the sink's name among sources alone (RUN in
+/// JayOS's sandbox: `pactl get-default-source` printed the token itself), so
+/// wpctl's answer, translated here, is the one that names it.
 fn default_from_inspect(text: &str, side: Side) -> String {
     let name = node_name_in(text);
     if side == Side::Source && !name.is_empty() && property_in(text, "media.class") == "Audio/Sink"
@@ -1288,13 +1311,24 @@ fn fill_defaults_from_pactl(info: &Value, default_sink: &mut String, default_sou
         return;
     };
     if default_sink.is_empty() {
-        *default_sink =
-            obj.get("default_sink_name").and_then(Value::as_str).unwrap_or("").to_string();
+        *default_sink = named_default(obj.get("default_sink_name"));
     }
     if default_source.is_empty() {
-        *default_source =
-            obj.get("default_source_name").and_then(Value::as_str).unwrap_or("").to_string();
+        *default_source = named_default(obj.get("default_source_name"));
     }
+}
+
+/// A default pactl named, or "" where it named none. pipewire-pulse answers
+/// with its own token, `@DEFAULT_SOURCE@`, where it cannot name the default
+/// (1.6.12, with a sink's monitor as the default source, RUN), and a token is
+/// no node: taken for one, it marked no row and sent [`listed_too_early`] to
+/// list the sources a second time on every poll, since no list can hold it.
+fn named_default(name: Option<&Value>) -> String {
+    let name = name.and_then(Value::as_str).unwrap_or("");
+    if name.len() > 1 && name.starts_with('@') && name.ends_with('@') {
+        return String::new();
+    }
+    name.to_string()
 }
 
 /// Whether `default` names a node that `nodes`, listed a moment earlier, does
@@ -1429,9 +1463,7 @@ fn master(side: Side) -> ExitCode {
     };
     let answer = master_rows(rows, side, |name| {
         let dump = parse_dump(run("pw-dump", &[], budget.left()));
-        let rc = std::fs::read_to_string(pw_route::easyeffects_rc()).ok();
-        let channels = std::fs::read_to_string(pw_route::channels_state()).ok();
-        behind(name, side, &dump, rc.as_deref(), channels.as_deref())
+        behind(name, side, &dump, &Records::read())
     });
     match answer {
         Ok((default_row, target)) => emit::json(&Master {
@@ -1532,19 +1564,14 @@ fn main() -> ExitCode {
     let source_name = inert_default(&state.inputs).map(|row| row.name.clone());
     if sink_name.is_some() || source_name.is_some() {
         let dump = parse_dump(run("pw-dump", &[], budget.left()));
-        let rc = std::fs::read_to_string(pw_route::easyeffects_rc()).ok();
-        let channels = std::fs::read_to_string(pw_route::channels_state()).ok();
+        let records = Records::read();
         if let Some(name) = sink_name {
-            if let Some(device) =
-                behind(&name, Side::Sink, &dump, rc.as_deref(), channels.as_deref())
-            {
+            if let Some(device) = behind(&name, Side::Sink, &dump, &records) {
                 route_through(&mut state.outputs, &device);
             }
         }
         if let Some(name) = source_name {
-            if let Some(device) =
-                behind(&name, Side::Source, &dump, rc.as_deref(), channels.as_deref())
-            {
+            if let Some(device) = behind(&name, Side::Source, &dump, &records) {
                 route_through(&mut state.inputs, &device);
             }
         }
@@ -1559,7 +1586,7 @@ fn main() -> ExitCode {
     // "jayos-audio-state's answer could not be read" for an exit of 0 whose output
     // is not this document. So exiting non-zero here would leave the gone
     // devices on screen under an error that blames the helper.
-    // tools/test-audio-state.sh holds both halves: exit 0, and
+    // tests/shell/test-audio-state.sh holds both halves: exit 0, and
     // `{"outputs":[],"inputs":[],"apps":[],"cookie":""}` byte for byte, when
     // every tool fails.
     emit::json(&state)
@@ -1922,6 +1949,22 @@ id 52, type PipeWire:Interface:Node
     }
 
     #[test]
+    fn a_default_pactl_answers_with_its_own_token_names_nothing() {
+        // pipewire-pulse 1.6.12 with a sink's monitor as the default source.
+        let info = json!({
+            "default_sink_name": "@DEFAULT_SINK@",
+            "default_source_name": "@DEFAULT_SOURCE@"
+        });
+        let mut sink = String::new();
+        let mut source = String::new();
+        fill_defaults_from_pactl(&info, &mut sink, &mut source);
+        assert_eq!(sink, "");
+        assert_eq!(source, "");
+        // And so no source list is taken again for it.
+        assert!(!listed_too_early(&[json!({"name": "mic"})], &source));
+    }
+
+    #[test]
     fn a_pactl_info_that_is_not_an_object_changes_nothing() {
         // `parse` returns an empty ARRAY when pactl failed, and the Python's
         // `info.get` raised on it into a bare `except: pass`.
@@ -1968,7 +2011,7 @@ id 52, type PipeWire:Interface:Node
 
     #[test]
     fn a_usb_device_says_usb_under_its_title() {
-        // The owner's DAC as pactl lists it under PipeWire: the node name was
+        // The 7950X/4080 desktop's DAC as pactl lists it under PipeWire: the node name was
         // its subtitle, "alsa_output.usb-Schiit_Audio_Schiit_Modi_3-00...".
         let schiit = device(
             "alsa_output.usb-Schiit_Audio_Schiit_Modi_3-00.analog-stereo",
@@ -2879,6 +2922,15 @@ id 52, type PipeWire:Interface:Node
         );
     }
 
+    /// The records [`behind`] falls back on, as the files would hold them.
+    fn records(rc: Option<&str>, channels: Option<&str>, denoise: Option<&str>) -> Records {
+        Records {
+            rc: rc.map(str::to_string),
+            channels: channels.map(str::to_string),
+            denoise: denoise.map(str::to_string),
+        }
+    }
+
     #[test]
     fn the_link_graph_wins_and_the_rc_stands_in_when_it_is_unlinked() {
         let dump = json!([
@@ -2895,14 +2947,19 @@ id 52, type PipeWire:Interface:Node
         ]);
         let rc = "[StreamOutputs]\noutputDevice=alsa_output.headphones\n";
         assert_eq!(
-            behind("easyeffects_sink", Side::Sink, &dump, Some(rc), None).as_deref(),
+            behind("easyeffects_sink", Side::Sink, &dump, &records(Some(rc), None, None))
+                .as_deref(),
             Some("alsa_output.speakers")
         );
         assert_eq!(
-            behind("easyeffects_sink", Side::Sink, &json!([]), Some(rc), None).as_deref(),
+            behind("easyeffects_sink", Side::Sink, &json!([]), &records(Some(rc), None, None))
+                .as_deref(),
             Some("alsa_output.headphones")
         );
-        assert_eq!(behind("easyeffects_sink", Side::Sink, &json!([]), None, None), None);
+        assert_eq!(
+            behind("easyeffects_sink", Side::Sink, &json!([]), &records(None, None, None)),
+            None
+        );
     }
 
     #[test]
@@ -2927,13 +2984,98 @@ id 52, type PipeWire:Interface:Node
         let rc = "[StreamOutputs]\noutputDevice=jayos_channels_sink\n";
         let record = "mono=on\nswap=off\nbalance=0\noutput=alsa_output.headphones\n";
         assert_eq!(
-            behind("jayos_channels_sink", Side::Sink, &json!([]), Some(rc), Some(record))
-                .as_deref(),
+            behind(
+                "jayos_channels_sink",
+                Side::Sink,
+                &json!([]),
+                &records(Some(rc), Some(record), None)
+            )
+            .as_deref(),
             Some("alsa_output.headphones")
         );
-        assert_eq!(behind("jayos_channels_sink", Side::Sink, &json!([]), Some(rc), None), None);
+        assert_eq!(
+            behind("jayos_channels_sink", Side::Sink, &json!([]), &records(Some(rc), None, None)),
+            None
+        );
         // And EasyEffects' own device never reads the channel record.
-        assert_eq!(behind("easyeffects_sink", Side::Sink, &json!([]), None, Some(record)), None);
+        assert_eq!(
+            behind("easyeffects_sink", Side::Sink, &json!([]), &records(None, Some(record), None)),
+            None
+        );
+    }
+
+    #[test]
+    fn the_denoise_source_falls_back_to_its_own_record_never_easyeffects() {
+        // Its host restarting onto another microphone: no capture side in the
+        // graph, so the microphone jayos-audio recorded is the answer, and
+        // never EasyEffects' inputDevice, which is no part of this path.
+        let rc = "[StreamInputs]\ninputDevice=alsa_input.webcam\n";
+        let record = "strength=maximum\ninput=alsa_input.usb-Blue_Yeti\n";
+        assert_eq!(
+            behind(
+                "jayos_denoise_source",
+                Side::Source,
+                &json!([]),
+                &records(Some(rc), None, Some(record))
+            )
+            .as_deref(),
+            Some("alsa_input.usb-Blue_Yeti")
+        );
+        assert_eq!(
+            behind(
+                "jayos_denoise_source",
+                Side::Source,
+                &json!([]),
+                &records(Some(rc), None, None)
+            ),
+            None
+        );
+        // A record that names no microphone, as it does while the host
+        // records whatever is the default, names none.
+        assert_eq!(
+            behind(
+                "jayos_denoise_source",
+                Side::Source,
+                &json!([]),
+                &records(None, None, Some("strength=balanced\n"))
+            ),
+            None
+        );
+        // And EasyEffects' source never reads the denoise record.
+        assert_eq!(
+            behind(
+                "easyeffects_source",
+                Side::Source,
+                &json!([]),
+                &records(None, None, Some(record))
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn the_denoise_source_as_default_puts_the_hero_on_the_microphone_it_records() {
+        let sources = vec![
+            json!({"index": 2, "name": "alsa_input.usb-Blue_Yeti",
+                   "properties": {"device.description": "Yeti"},
+                   "volume": {"mono": {"value_percent": "35%"}}, "mute": false}),
+            json!({"index": 9, "name": "jayos_denoise_source",
+                   "properties": {"device.description": "Microphone (noise suppressed)"},
+                   "volume": {"mono": {"value_percent": "100%"}}, "mute": false}),
+        ];
+        let state = build_state(&[], &sources, &[], "", "jayos_denoise_source");
+        assert_eq!(state.inputs.iter().map(|i| i.inert).collect::<Vec<_>>(), vec![false, true]);
+        let (default, target) = master_rows(&state.inputs, Side::Source, |name| {
+            assert_eq!(name, "jayos_denoise_source");
+            Some("alsa_input.usb-Blue_Yeti".to_string())
+        })
+        .expect("a target");
+        assert_eq!(
+            (default.name.as_str(), target.name.as_str()),
+            ("jayos_denoise_source", "alsa_input.usb-Blue_Yeti")
+        );
+        let refused = master_rows(&state.inputs, Side::Source, |_| None).unwrap_err();
+        assert!(refused.contains("jayos-audio's noise suppression"), "{refused}");
     }
 
     #[test]
@@ -2979,8 +3121,13 @@ id 52, type PipeWire:Interface:Node
         let rc = "[StreamOutputs]\noutputDevice=alsa_output.headphones\n";
         assert_eq!(parse(Some(text.clone())), json!([]), "one document refuses it");
         assert_eq!(
-            behind("easyeffects_sink", Side::Sink, &parse_dump(Some(text)), Some(rc), None)
-                .as_deref(),
+            behind(
+                "easyeffects_sink",
+                Side::Sink,
+                &parse_dump(Some(text)),
+                &records(Some(rc), None, None)
+            )
+            .as_deref(),
             Some("alsa_output.speakers")
         );
         assert_eq!(parse_dump(None), json!([]));

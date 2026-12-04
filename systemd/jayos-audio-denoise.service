@@ -4,8 +4,7 @@
 # EasyEffects, and how its source becomes the default input.
 [Unit]
 Description=jayos-audio: the microphone, noise suppressed
-# WirePlumber links the capture side, so the host waits for it, as omarchy's
-# speaker tuning does (default/systemd/user/omarchy-speaker-tuning.service).
+# WirePlumber links the capture side, so the host waits for it.
 After=pipewire.service wireplumber.service
 Requires=pipewire.service
 Wants=wireplumber.service

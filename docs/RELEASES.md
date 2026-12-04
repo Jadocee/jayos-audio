@@ -38,6 +38,10 @@ runs at the tag; `notes` writes the release's notes, the commits since the
 release before it, counting only tags that verify as releases; and `publish`
 makes the GitHub release with them.
 
+Ubuntu's runner has no mold, the linker the recipe builds with, so the
+workflow installs it from Ubuntu's archive before the check. Without it the
+check links with Rust's own linker and lists that link as not exercised.
+
 Then, in JayOS, `tools/jayos-audio-release.sh <version> --apply` pins the
 release: it fetches the tag, verifies it against JayOS's own
 `.github/allowed_signers`, writes its version and commit into the recipe, and
@@ -45,7 +49,7 @@ vendors its `contract/` and scripts into `tools/fixtures/jayos-audio-contract/`
 there, with their sums. That is a change to JayOS, made and committed there,
 and its suites say whether the release still fits.
 
-## The owner's steps
+## The steps taken by hand
 
 Once, before the first release:
 
@@ -75,5 +79,11 @@ were made; nine failed the suite, and the tenth -- a lightweight tag let
 through the library's own check -- changes nothing, since `git verify-tag`
 refuses one itself.
 
-Read, not run: the workflow on GitHub's runners, `gh release create` against
-GitHub, and a release of this repository, of which none exists yet.
+RUN, on GitHub's runners, the workflow for `v2.0.0` and `v2.0.1` on
+2026-11-16. `v2.0.0`'s check failed on one case of
+`tests/shell/test-contract.sh`, and nothing was published. `v2.0.1`'s passed,
+with five cases listed as not exercised, the link through mold among them,
+and `gh release create` published the release.
+
+Read, not run: the step that installs mold before the check, added on
+2026-12-03.

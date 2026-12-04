@@ -20,9 +20,10 @@
 # built plugin, and it runs inside a package build, where the plugin is; what
 # this runs is everything that needs no Rust toolchain and no network -- and
 # rust/, this tree's own two programs, where cargo is installed: built, their
-# unit tests, rustfmt's verdict, and then tests/shell/test-audio-state.sh
-# over the build just made. Where cargo is not, that step is "not
-# exercised", and the suite says the same of itself, finding nothing built.
+# unit tests, Clippy's verdict and rustfmt's, and then
+# tests/shell/test-audio-state.sh over the build just made. Where cargo is
+# not, that step is "not exercised", and the suite says the same of itself,
+# finding nothing built.
 
 set -uo pipefail
 
@@ -121,10 +122,10 @@ run "contract" bash tools/contract.sh
 # suite is pointed at that build, the debug one, rather than left to find a
 # release binary some earlier run left, which may predate the source. --locked,
 # as packaging/steps.sh fetches: a lock this would have to change is a
-# defect, not a refresh. rustfmt's check where rustfmt answers; where it does
-# not, a counted skip, since a machine with cargo and no rustfmt is not one
-# with findings.
-step "rust/: build, tests and format"
+# defect, not a refresh. Clippy's check and rustfmt's where each answers;
+# where one does not, a counted skip, since a machine with cargo and no
+# Clippy or rustfmt is not one with findings.
+step "rust/: build, tests, Clippy and format"
 rust_checks() {
     if ! command -v cargo >/dev/null 2>&1; then
         echo "  no cargo, so rust/ was not built or tested"
@@ -142,6 +143,17 @@ rust_checks() {
     fi
     ( cd rust && env "${link[@]}" cargo build --locked --workspace ) || return 1
     ( cd rust && env "${link[@]}" cargo test --locked --workspace ) || return 1
+    # Clippy, warnings refused, under the rust-version rust/Cargo.toml
+    # declares: its incompatible_msrv lint names a call that version does not
+    # have, so the floor the manifest states is one the code keeps. Through
+    # the link array as the build is, since it links the build scripts it
+    # runs.
+    if cargo clippy --version >/dev/null 2>&1; then
+        ( cd rust && env "${link[@]}" cargo clippy --locked --workspace --all-targets -- -D warnings ) || return 1
+        echo "  clippy finds nothing in rust/, its rust-version among it"
+    else
+        echo "  skip clippy not exercised: cargo clippy is not installed"
+    fi
     if cargo fmt --version >/dev/null 2>&1; then
         ( cd rust && cargo fmt --all --check ) || return 1
         echo "  rust/ is formatted as rust/rustfmt.toml says"

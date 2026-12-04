@@ -19,10 +19,10 @@ draws the line.
 
 ## Why the microphone left EasyEffects
 
-The owner's reports: on 2026-11-05, that the microphone stuttered in voice
-chat -- Element, "etc." -- with EasyEffects' Effects switch on, *with noise
-suppression off*, and was clean with the switch off; and on 2026-11-11, after
-the floor below had shipped, that it was laggy and cut out with the switch on.
+Two findings: on 2026-11-05, the microphone stuttered in voice chat --
+Element among the applications -- with EasyEffects' Effects switch on, *with
+noise suppression off*, and was clean with the switch off; and on 2026-11-11,
+after the floor below had shipped, it was laggy and cut out with the switch on.
 
 With the switch on, EasyEffects ran the microphone. JayOS sets its
 `processAllInputs`, so every recording stream was moved onto
@@ -42,36 +42,21 @@ thread that also runs the music's equaliser, and the second report is what is
 left: the inference, which nothing here has run, is that a late cycle on
 either clock still costs the microphone a cycle.
 
-What the two references do, read on 2026-11-11 (clones of each at that day's
-default branch):
+Two facts sit under the decisions, both read and not run: without rtkit,
+PipeWire's threads run at `SCHED_OTHER` and xrun under load; and a portal
+started before rtkit was installed hands out a budget of zero, which
+module-rt applies as a hard `RLIMIT_RTTIME` of 0, and the kernel kills the
+process once its thread goes real time (*Real time*, below).
 
-- **serpantinum-audio** (`ilyamiro/serpantinum-audio`), the engine behind
-  the Serpantinum shell, replaced EasyEffects with an output engine of its own
-  on PipeWire, and does no microphone effects at all ("microphone effects,
-  which Serpantinum does not do", the shell's
-  `docs/components/serpantinum-audio.md`). Voice-chat applications skip its
-  output effects -- Discord and its PTB and Canary, Vesktop, Equibop, Legcord,
-  ArmCord, WebCord, Zoom, Teams for Linux, by application name or binary, and
-  any stream whose `media.role` is `Communication` or `phone`
-  (`src/exclude.h`) -- each stream decided once, when it appears, so a stream
-  never moves while it plays (its README).
-- **omarchy** installs rtkit, because without it PipeWire's threads run at
-  `SCHED_OTHER` and xrun under load (its issue #9390), and turns module-rt's
-  portal path off for every client, because a portal started before rtkit was
-  installed hands out a budget of zero, which module-rt applies as a hard
-  `RLIMIT_RTTIME` of 0, and the kernel kills the process once its thread goes
-  real time (its migrations `1789747667` and `1790114905`, and
-  `etc/pipewire/client.conf.d/50-omarchy-rtkit.conf`). Its speaker tuning is a
-  filter-chain hosted by a PipeWire process of its own, as a user unit.
-
-The decisions, the owner's on 2026-11-11: the filter moves into a
-filter-chain host of its own, as omarchy hosts its tuning; the Effects switch
-no longer touches the microphone, and EasyEffects is output only; voice-chat
-applications skip EasyEffects' output effects, serpantinum's list and
-Element; and the package is renamed jayos-audio, with a `jayos-denoise`
-command that takes 1.x's verbs. The last two are JayOS's half: its
-`hypr/easyeffects.sh` writes `processAllInputs` false and the output
-blocklist.
+The decisions, made on 2026-11-11: the filter moves into a filter-chain host
+of its own, a PipeWire process under a user unit, with its own data thread;
+the Effects switch no longer touches the microphone, and EasyEffects is
+output only; voice-chat applications skip EasyEffects' output effects,
+serpantinum-audio's list of them (its `src/exclude.h`, read on 2026-11-11)
+and Element; and the package is renamed jayos-audio, with a `jayos-denoise`
+command that takes 1.x's verbs. EasyEffects output only and the voice-chat
+applications' skip are JayOS's half: its `hypr/easyeffects.sh` writes
+`processAllInputs` false and the output blocklist.
 
 ## The noise-suppression host
 
@@ -81,8 +66,9 @@ in `$XDG_STATE_HOME/jayos-audio/denoise.state`, then enables and starts
 which writes the host's configuration under
 `$XDG_RUNTIME_DIR/jayos-audio/` and execs `pipewire -c` on it: a PipeWire
 client, not a second daemon, that loads module-rt, the native protocol and
-`libpipewire-module-filter-chain` with one node, the plugin's
-`deep_filter_mono` label. `jayos-audio denoise config <strength>` prints that
+`libpipewire-module-filter-chain` with the plugin's `deep_filter_mono` label
+between two of PipeWire's builtin `linear` nodes (*The gain either side*,
+below). `jayos-audio denoise config <strength>` prints that
 configuration; `contract/config.<strength>.conf` holds each, byte for byte.
 
 - **Mono.** A microphone is one channel, and the stereo label would run the
@@ -120,6 +106,25 @@ configuration; `contract/config.<strength>.conf` holds each, byte for byte.
   `pw-metadata <id> target.object`. RUN on 0.4.17: the attenuation read back
   100 after `strength maximum`, and the capture relinked to the other
   microphone.
+- **The gain either side.** Since 2026-11-19, `pre` multiplies the
+  microphone by 12 dB before `df` and `post` divides by as much after it, so
+  the plugin hears the microphone 12 dB louder and applications record it as
+  loud as it is. DeepFilterNet cuts quiet speech on every strength, and the
+  12 dB moved the level where it starts about 10 dB lower at almost no cost
+  to loud speech. The measurement is in docs/DEEPFILTERNET.md, *The gain
+  either side of the plugin*. RUN on PipeWire 1.6.11 in the sandbox: the
+  running filter held `pre:Mult` 3.98107 and `post:Mult` 0.25119, and white
+  noise came out 48.1 dB quieter.
+- **The volume popup's input slider.** The source's own level works -- a
+  stream's software volume, after the plugin -- and that is why
+  `jayos-audio-state` treats it as inert since 2026-11-19, as it does the
+  channel sink. Turned up, it made what survived the plugin louder and
+  brought back nothing the plugin had cut. The hero and the volume keys act
+  on the microphone the capture side records, which `pw_route::device_behind`
+  reaches through the filter-chain's `node.link-group`. While the host
+  restarts onto another microphone, the one `denoise.state` names stands in.
+  JayOS's `jayos-privacy` mutes that microphone too, from the same module,
+  which `rust/crates/jayos-core` vendors.
 - **1.x's preset.** `on` bypasses DeepFilterNet in EasyEffects' `denoise`
   input preset, where 1.x left one, and reloads it where EasyEffects holds it
   (`retire_easyeffects_preset`), so the microphone is never filtered twice.
@@ -132,8 +137,8 @@ what each means now, and which five are constant.
 
 `depends=` names rtkit, which Arch's pipewire does not, and the package puts
 `module.rt.args = { rtportal.enabled = false }` in
-`/usr/share/pipewire/client.conf.d/` and `jack.conf.d/`, omarchy's setting:
-every native client, EasyEffects and the host among them, asks rtkit itself.
+`/usr/share/pipewire/client.conf.d/` and `jack.conf.d/`, so that every native
+client, EasyEffects and the host among them, asks rtkit itself.
 The host's own configuration sets the same in its module-rt arguments,
 because `pipewire -c` reads its file and not `client.conf.d`. PipeWire's
 `pipewire.conf` and `pipewire-pulse.conf` are not changed: the daemon starts
@@ -183,11 +188,11 @@ either way. JayOS shipped the file in `~/.config` and the helper as
 
 ## Balance, mono and left/right swap
 
-The review of Serpantinum on 2026-11-14 (JayOS's `docs/REVIEW.md`) found
-three settings JayOS lacked and left them here, as the audio's: balance, mono,
-and the two channels swapped -- for a person who hears better on one side, or
-with one ear. `jayos-audio channels set mono=on|off swap=on|off
-balance=<-100..100>` takes any of them; JayOS's settings hand all three over
+A review on 2026-11-14 (JayOS's `docs/REVIEW.md`) found three settings
+JayOS lacked and left them here, as the audio's: balance, mono, and the two
+channels swapped -- for a person who hears better on one side, or with one
+ear. `jayos-audio channels set mono=on|off swap=on|off balance=<-100..100>`
+takes any of them; JayOS's settings hand all three over
 (its `hypr/audio-channels.sh`).
 
 **Where it happens.** A second filter-chain host, `jayos-audio channels host`
@@ -379,7 +384,8 @@ lines go, the delay it holds and any "Output underrun" among them.
 
 # EasyEffects, as the desktop drives it
 
-The sections below moved here from JayOS's `docs/AUDIO.md` on 2026-11-11,
+The sections below moved here from JayOS's audio document on 2026-11-11,
+`docs/AUDIO.md` then and `docs/features/AUDIO.md` now,
 with the code they describe: `src/easyeffects.sh` (JayOS's
 `hypr/easyeffects.sh` until then), `src/easyeffects-lib.sh`, and the two
 programs under `rust/crates/jayos-audio-tools`. They are JayOS's words, and
@@ -565,7 +571,7 @@ its default, and no feature here sets any of them. So a switch flipped once
 in EasyEffects' own window went on undoing a feature, with nothing in the
 shell saying why. Three more are set away from their defaults since
 2026-11-11, below the table.
-Since 2026-10-17, by the owner's call, every `./install.sh --apply`, and so
+Since 2026-10-17, by design, every `./install.sh --apply`, and so
 every `update.sh`, runs `hypr/easyeffects.sh defaults` with no question, and
 it puts back any of these that `~/.config/easyeffects/db/easyeffectsrc` holds
 at another value:
@@ -589,8 +595,8 @@ read; `inputInactivityTimerEnable`'s is 8.3.2's. `EXPECTED` in
 copy of it, so a row taken out of one is a failure. `processAllInputs` was
 among its rows, at true, until 2026-11-11.
 
-**And three set away from EasyEffects' defaults**, by the owner's calls on
-2026-11-11, written wherever the file holds another value or none:
+**And three set away from EasyEffects' defaults**, since 2026-11-11,
+written wherever the file holds another value or none:
 
 | group | key | written | why |
 |---|---|---|---|
@@ -607,14 +613,14 @@ each of the three may spell it: Discord, its PTB and Canary, Vesktop,
 Equibop, Legcord, ArmCord, WebCord, Zoom, Teams for Linux and Element, by
 binary, Flatpak id and the node name PipeWire gives a stream from its
 `application.name`, and WebRTC's own `WEBRTC VoiceEngine` and Zoom's `ZOOM
-VoiceEngine`. EasyEffects has no rule by `media.role`, so serpantinum's skip
-of every call-role stream has no equivalent here. The list is merged into the
-person's, never over it: their entries stay first and as written, an entry of
-ours already there is not added again, and nothing is removed.
+VoiceEngine`. EasyEffects has no rule by `media.role`, so serpantinum-audio's
+skip of every call-role stream has no equivalent here. The list is merged
+into the person's, never over it: their entries stay first and as written,
+an entry of ours already there is not added again, and nothing is removed.
 
-**Steam's voice chat and Signal**, by the owner's call on 2026-11-12: "Steam
-party voice chat, steam in-game voice chat, and signal, should not be routed
-through easyeffects for audio output".
+**Steam's voice chat and Signal**, since 2026-11-12: Steam's party and
+in-game voice chat, and Signal, are not routed through EasyEffects for their
+output.
 
 - **Steam's chat and party voice**, and the overlay's, run in Steam's web
   helper, a Chromium, so `steamwebhelper`, its binary, is a voice application
@@ -638,8 +644,7 @@ None of the three has run here: which names Steam's helper and Signal's
 streams carry is read, in their packaging and in WebRTC's and Chromium's
 sources, not seen in a running graph.
 
-**Games**, by the owner's call on 2026-11-11, "don't route video games output
-through easy effects": a game mixes its own sound for the speakers or
+**Games**, kept out of EasyEffects' output since 2026-11-11: a game mixes its own sound for the speakers or
 headphones its settings name, an equaliser tuned for music moves where its
 footsteps and voices sit, and its effects would ride the thread every other
 stream's do. No property says "game" -- PipeWire has none, and EasyEffects
@@ -734,7 +739,7 @@ jayos-easyeffects defaults
 ```
 
 A setting you want away from its default goes back at the next install:
-that is the trade the owner chose, and a row out of `EXPECTED` is how one
+that is the trade chosen by design, and a row out of `EXPECTED` is how one
 stops being put back. Run: `tools/test-easyeffects.sh`, against a fake
 EasyEffects that saves its bypass as it quits and a `pkill` that quits it.
 Not run: EasyEffects, KConfig or uwsm, on any machine; nor any of the

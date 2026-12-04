@@ -88,7 +88,8 @@ numbers were measured and which were read.
 | `contract/` | What JayOS tests its side against: both commands' forms, the status keys, the strengths, the host configuration for each, the names a desktop writes into its own code, `steps.sh`'s verbs, and the keys `jayos-audio-state` prints. Generated; see `contract/README.md`. |
 | `docs/AUDIO.md` | The microphone's path in 2.0.0: why it left EasyEffects, the host, real time, the floor, and what has run; and the channel sink. |
 | `docs/DEEPFILTERNET.md` | Why this fork, why it is patched, why `--no-default-features`, what each strength sets, what a build costs. Mostly moved, verbatim, from JayOS; history where it describes 1.x's EasyEffects preset. |
-| `tests/shell/` | The engine against stand-ins for systemd's user manager and PipeWire's tools (`test-engine.sh`); the channel sink against stand-ins and under a real PipeWire, measured at the device (`test-channels.sh`); the host under a real PipeWire and WirePlumber (`test-host.sh`); the floor against stand-ins and under a real pipewire-pulse (`test-floor.sh`); the recipe and the steps against fakes (`test-packaging.sh`, `test-steps.sh`); `tools/contract.sh` and `tools/check.sh` against scratch copies of this tree (`test-contract.sh`); the built `jayos-audio-state` against fake `pactl`, `wpctl` and `pw-dump` (`test-audio-state.sh`, moved from JayOS with it); the vendored `jayos-core` against its table of sums (`test-vendored.sh`); and properties of the code that no behavioural test can hold (`test-source-guards.sh`). |
+| `tests/shell/` | The engine against stand-ins for systemd's user manager and PipeWire's tools (`test-engine.sh`); the channel sink against stand-ins and under a real PipeWire, measured at the device (`test-channels.sh`); the host under a real PipeWire and WirePlumber (`test-host.sh`); the floor against stand-ins and under a real pipewire-pulse (`test-floor.sh`); the recipe and the steps against fakes (`test-packaging.sh`, `test-steps.sh`); `tools/contract.sh` and `tools/check.sh` against scratch copies of this tree (`test-contract.sh`); the built `jayos-audio-state` against fake `pactl`, `wpctl` and `pw-dump` (`test-audio-state.sh`, moved from JayOS with it); the vendored `jayos-core` against its table of sums (`test-vendored.sh`); the measurement's host and analysis against a stub plugin (`test-measure.sh`); and properties of the code that no behavioural test can hold (`test-source-guards.sh`). |
+| `tools/measure/` | What DeepFilterNet's plugin keeps of speech: a LADSPA host paced like PipeWire's data thread, and the measurement behind `docs/DEEPFILTERNET.md`'s tables (`measure.py strengths`, `levels`, `gain`), held to a stub plugin by `tests/shell/test-measure.sh`. |
 | `tools/check.sh` | Everything above in one run: `rust/` built and tested where cargo is installed, and the rest with no Rust toolchain. |
 | `tools/contract.sh` | Compares `contract/` with what the code produces; `--write` rewrites it. |
 | `tools/release.sh` | Makes a release: VERSION's version as an SSH-signed tag on `main`, checked by `tools/check.sh` over the commit and against `.github/allowed_signers`, and pushed. `tools/publish-release.sh` is what `.github/workflows/release.yml` checks it again with and publishes its page through. `docs/RELEASES.md` is the account, and how JayOS builds the release it pins. |
@@ -129,8 +130,8 @@ asks whether anything is streaming and where `jayos-audio-state` reads its
 lists -- without it, they come back empty.
 
 JayOS carries a recipe of its own, `pkgbuilds/jayos-audio/PKGBUILD` there,
-that fetches this repository's `main` branch and calls the same
-`packaging/steps.sh`.
+that builds a release of this repository, pinned by tag and by commit
+(`docs/RELEASES.md`), and calls the same `packaging/steps.sh`.
 
 The package replaces jayos-denoise, so pacman offers it in 1.x's place at
 the next upgrade, and provides and conflicts on `libdeep_filter_ladspa`, the
@@ -170,8 +171,9 @@ jq, git, gzip, tar, od or cmp) -- which is not the same answer as clean and
 is not reported as one. It does not build the plugin: the plugin's proofs
 are `packaging/steps.sh check`, which makepkg runs as the recipe's
 `check()`. It does build `rust/`, where cargo is installed -- the two
-programs, their unit tests and rustfmt's check, then `test-audio-state.sh`
-over that build -- and says "not exercised" for that step where it is not.
+programs, their unit tests, Clippy's check with its warnings refused and
+rustfmt's, then `test-audio-state.sh` over that build -- and says "not
+exercised" for that step where it is not.
 
 ## Licence
 

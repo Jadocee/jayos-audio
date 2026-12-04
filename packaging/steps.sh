@@ -20,14 +20,14 @@
 # WHY A SCRIPT, AND NOT THE STEPS WRITTEN INTO A RECIPE
 #
 # Two recipes build this package. packaging/arch/PKGBUILD builds the checkout
-# it sits in; JayOS's pkgbuilds/jayos-denoise/PKGBUILD fetches this
-# repository's main branch and builds that. Two recipes that each spelled out
+# it sits in; JayOS's pkgbuilds/jayos-audio/PKGBUILD builds a release of this
+# repository, pinned by tag and by commit. Two recipes that each spelled out
 # the cargo flags, the model proofs and the file list would drift, and the
 # drift that matters is silent: a flag changed in one recipe builds the
 # low-latency model in the other. So both call this, and the only thing either
-# recipe owns is where its sources come from. JayOS installs from main, so a
-# change to how the package is built is made here, once, and reaches JayOS's
-# next build without a change over there.
+# recipe owns is where its sources come from. A change to how the package is
+# built is made here, once, and reaches JayOS with the next release it pins,
+# with no change to its recipe but the pin.
 #
 # The verbs and their arguments are the interface JayOS's recipe calls, and
 # contract/steps.txt lists them. Renaming one breaks JayOS's build.
@@ -62,7 +62,7 @@
 # jayos-equalizer-preset, which came here from JayOS with the rest of its
 # audio code (rust/crates/jayos-audio-tools/README.md). They ride the
 # plugin's four verbs rather than verbs of their own, so that neither recipe
-# changes for them -- JayOS's builds from main and calls exactly the forms
+# changes for them -- JayOS's builds a release and calls exactly the forms
 # contract/steps.txt lists -- and a package can never be built with the
 # plugin and without the programs JayOS's volume popup runs.
 
@@ -121,10 +121,10 @@ cargo_env() { # cargo_env <tree>
 }
 
 # MOLD LINKS WHAT THIS BUILDS -- the plugin, its tests and the two programs --
-# by JayOS's owner's call of 2026-11-13, "use https://github.com/rui314/mold
-# for building rust". As a link argument to the C compiler rustc drives, which
-# takes over from Rust's own LLD (rust/.cargo/config.toml says how, and what
-# was run to show it), and through RUSTFLAGS rather than a cargo config:
+# as it links JayOS's own Rust (https://github.com/rui314/mold). As a link
+# argument to the C compiler rustc drives, which takes over from Rust's own
+# LLD (rust/.cargo/config.toml says how, and what was run to show it), and
+# through RUSTFLAGS rather than a cargo config:
 # makepkg.conf sets RUSTFLAGS, and cargo takes that in place of every config's
 # flags, the fork's and rust/'s alike. Appended to what is there, once, so
 # makepkg's own flags stay and a second step in one shell does not repeat it.

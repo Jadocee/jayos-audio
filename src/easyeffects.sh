@@ -196,21 +196,21 @@ EXPECTED=(
     "EffectsPipelines inputInactivityTimerEnable true"
 )
 
-# THE SETTINGS SET AWAY FROM EASYEFFECTS' DEFAULTS, by the owner's call on
-# 2026-11-11, written where the rc holds another value or none:
+# THE SETTINGS SET AWAY FROM EASYEFFECTS' DEFAULTS, written where the rc holds
+# another value or none:
 #
 #   processAllInputs        false  no recording through EasyEffects. On, every
 #                                  recording was moved onto easyeffects_source,
 #                                  through the input preset, in EasyEffects' one
 #                                  data thread beside every output effect, and the
 #                                  microphone lagged and cut out in calls with the
-#                                  Effects switch on (docs/AUDIO.md, The microphone
-#                                  leaves EasyEffects). The noise filter is
+#                                  Effects switch on (docs/AUDIO.md, Why the microphone
+#                                  left EasyEffects). The noise filter is
 #                                  jayos-audio's own PipeWire filter-chain now, and
 #                                  needs nothing of EasyEffects
-#   ignorePresetBlocklist   true   by the owner's call of 2026-11-11, "don't route
-#                                  video games output through easy effects": a preset
-#                                  loaded leaves the output blocklist as it is. Off,
+#   ignorePresetBlocklist   true   a preset loaded leaves the output blocklist as
+#                                  it is, so the voice applications and games
+#                                  below stay off the effects. Off,
 #                                  EasyEffects puts each preset's own blocklist in its
 #                                  place as it loads it, and an empty one where the
 #                                  preset has none (Manager::load_blocklist,
@@ -228,11 +228,11 @@ WANTED=(
     "Presets ignorePresetBlocklist true"
 )
 
-# The voice-chat applications kept off the output effects, by the owner's
-# call on 2026-11-11: serpantinum-audio's list (its src/exclude.h, read on
-# 2026-11-11), and Element, the owner's. A call's far end is already
-# processed by the sender and the call's own echo canceller; an equaliser
-# between it and the speakers changes what that canceller hears come back.
+# The voice-chat applications kept off the output effects: serpantinum-audio's
+# list (its src/exclude.h, read), and Element. A call's far end
+# is already processed by the sender and the call's own echo canceller; an
+# equaliser between it and the speakers changes what that canceller hears
+# come back.
 # EasyEffects keeps an output stream off its effects when its application.id,
 # application.process.binary or node.name STARTS WITH an entry of [StreamOutputs]
 # blocklist, case and all (NodeManager's app_is_blocklisted in
@@ -241,13 +241,11 @@ WANTED=(
 # PipeWire gives a stream from its application.name (pw_stream_new in
 # src/pipewire/stream.c, read), and the voice engine WebRTC names its own
 # PulseAudio client after. EasyEffects has no rule by media.role, so
-# serpantinum's skip of every call-role stream has no equivalent here. Merged
-# into the person's list, never over it: an entry already there is left, and
-# nothing is removed.
+# serpantinum-audio's skip of every call-role stream has no equivalent here.
+# Merged into the person's list, never over it: an entry already there is
+# left, and nothing is removed.
 #
-# And, by the owner's call on 2026-11-12, "Steam party voice chat, steam
-# in-game voice chat, and signal, should not be routed through easyeffects
-# for audio output":
+# And Steam's voice chat and Signal's calls, for the same reason:
 #
 #   steamwebhelper     Steam's chat, its party voice chat and the overlay's,
 #                      which Steam's client runs in its web helper, a
@@ -258,7 +256,7 @@ WANTED=(
 #   Signal             builder's own Electron at
 #   org.signal.Signal  /usr/lib/signal-desktop/signal-desktop (its PKGBUILD's
 #                      package(), and the signal-desktop.sh it installs in
-#                      /usr/bin, read on 2026-11-12), so the binary is its
+#                      /usr/bin, read), so the binary is its
 #                      name; Signal, the application.name Electron gives its
 #                      PulseAudio client, from which its node is named; and
 #                      the Flatpak's id. A call's engine, RingRTC, is
@@ -284,11 +282,10 @@ VOICE_APPS=(
     signal-desktop Signal org.signal.Signal
 )
 
-# The games kept off the output effects, by the owner's call on 2026-11-11:
-# "don't route video games output through easy effects". A game mixes its own
-# sound for its own speakers and headphones settings, and an equaliser tuned
-# for music moves where its footsteps and its voices sit -- and its effects
-# ride the data thread every other stream's do, where a late cycle is a gap.
+# The games kept off the output effects. A game mixes its own sound for its
+# own speakers and headphones settings, and an equaliser tuned for music moves
+# where its footsteps and its voices sit -- and its effects ride the data
+# thread every other stream's do, where a late cycle is a gap.
 #
 # No property says "game" (PipeWire has none, and EasyEffects matches only the
 # three above), so a game is named two ways:
@@ -360,7 +357,7 @@ EE_LOGIN_ENTRY="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/com.github.wwmm.easy
 #
 # KConfig writes `key=value` and only for a value that is not the default
 # (the lib's ee_rc_get), and reads more than it writes. Read in KConfig's
-# master on 2026-10-17: each line is trimmed, the key is what comes before
+# master: each line is trimmed, the key is what comes before
 # the first `=`, trimmed, with `[$i]`-style options after it, and a key with
 # a locale, `key[de]`, is another entry (KConfigIniBackend::parseConfig in
 # src/core/kconfigini.cpp); a bool is false spelled false, no, off or 0 in
@@ -1127,14 +1124,14 @@ case "${1:-status}" in
         # doctor's EasyEffects section): as the default, their volume and mute
         # reach nothing the shell's controls act on, and an application that
         # mutes "the default microphone" mutes no one. The doctor said so and
-        # printed `pactl set-default-...` to type; reported on 2026-10-30 that
-        # the install should do it. The device is what jayos-audio-state
-        # names behind EasyEffects' node -- the one the shell's controls and
-        # keys act on.
+        # printed `pactl set-default-...` to type; the install does it now,
+        # so that nobody has to. The device is what jayos-audio-state names
+        # behind EasyEffects' node -- the one the shell's controls and keys
+        # act on.
         #
         # WHERE IT NAMES NONE, the hardware device the session ranks first.
-        # Reported on 2026-11-02 from the doctor: "the device behind it could
-        # not be found", and the install changed nothing, so the input stayed
+        # Before, where the doctor said "the device behind it could not be
+        # found", the install changed nothing, so the input stayed
         # EasyEffects' own and every input control in the shell moved nothing.
         # Nothing names it while EasyEffects has unlinked its filters and its
         # record names no device, which is the case after it was itself made
@@ -1282,7 +1279,7 @@ case "${1:-status}" in
         # there is none -- a desktop with no microphone, or headphones in a
         # profile that carries none -- EasyEffects' own source is the only
         # input there is, and a default nothing can replace is no fault to
-        # report (reported on 2026-11-03).
+        # report.
         [[ "${2:-}" == sink || "${2:-}" == source ]] || { echo "usage: $(basename "$0") best-device sink|source" >&2; exit 2; }
         command -v pactl >/dev/null 2>&1 || { echo "pactl is not installed" >&2; exit 2; }
         command -v jq >/dev/null 2>&1 || { echo "jq is not installed" >&2; exit 2; }
