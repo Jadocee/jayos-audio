@@ -412,6 +412,70 @@ expect_ok "with no packaging/patches/ at all, checkout is the pin alone"
 fork_file_is "and the pin's own file, unpatched" "commit 2"
 
 echo
+echo "checkout: again over a clone the patches added files to"
+
+# Patches that add files, as 0002 adds ladspa/tests/worker_exits.rs: --force
+# leaves an untracked file where it is, and git apply refuses to add a file
+# that exists, so a second checkout over a real clone stopped at 0002. One
+# patch changes the fork's file and adds one; one adds a file whose name is
+# a pattern to a pathspec, in a directory it makes; one adds a file the
+# clone's own exclude rules cover, as the fork's .gitignore covers *.wav.
+# Beside them, what checkout must leave alone: a build under target/, as
+# cargo leaves one, a file of somebody's, and one that pattern would match.
+ADDS="$WORK/patches-adding"
+mkdir -p "$ADDS"
+printf '%s\n' 'diff --git a/file b/file' '--- a/file' '+++ b/file' '@@ -1 +1 @@' \
+    '-commit 2' '+commit 2, patched' \
+    'diff --git a/added b/added' 'new file mode 100644' '--- /dev/null' '+++ b/added' \
+    '@@ -0,0 +1 @@' '+added by the first patch' > "$ADDS/0001-change-and-add.patch"
+printf '%s\n' 'diff --git a/dir/also[1] b/dir/also[1]' 'new file mode 100644' '--- /dev/null' \
+    '+++ b/dir/also[1]' '@@ -0,0 +1 @@' '+added by the second patch' > "$ADDS/0002-add-in-a-directory.patch"
+printf '%s\n' 'diff --git a/sound.wav b/sound.wav' 'new file mode 100644' '--- /dev/null' \
+    '+++ b/sound.wav' '@@ -0,0 +1 @@' '+added by the third patch' > "$ADDS/0003-add-what-is-ignored.patch"
+EXCLUDE="$FORK/.git/info/exclude"
+mkdir -p "$FORK/.git/info"
+cp "$EXCLUDE" "$WORK/exclude.kept" 2>/dev/null || : > "$WORK/exclude.kept"
+printf '*.wav\n' >> "$EXCLUDE"
+fork_has() { # fork_has <label> <path> <content>
+    if [[ -f "$FORK/$2" && "$(<"$FORK/$2")" == "$3" ]]; then
+        pass "$1"
+    else
+        bad "$1: $2 holds '$(cat "$FORK/$2" 2>/dev/null || echo "nothing, it is gone")', not '$3'"
+    fi
+}
+rm -rf "${PATCHES:?}"
+mkdir -p "$PATCHES"
+cp "$ADDS"/*.patch "$PATCHES/"
+pin_to "$C2"
+steps checkout "$FORK"
+expect_ok "checkout applies patches that add files"
+mkdir -p "$FORK/target/release"
+printf 'a build\n' > "$FORK/target/release/built"
+printf 'notes of somebody else\n' > "$FORK/notes"
+printf 'a file the pattern dir/also[1] matches\n' > "$FORK/dir/also1"
+steps checkout "$FORK"
+expect_ok "a second checkout over the same clone passes, with every file the patches added still there"
+fork_has "and the first patch's file is as it writes it" added "added by the first patch"
+fork_has "and the second's, in its directory" "dir/also[1]" "added by the second patch"
+fork_has "and the third's, which the clone's exclude rules cover" sound.wav "added by the third patch"
+fork_file_is "and the fork's own file is patched once" "commit 2, patched"
+fork_has "and cargo's target/ is left as it was" target/release/built "a build"
+fork_has "and so is a file no patch adds" notes "notes of somebody else"
+fork_has "and so is one the second patch's path matches as a pattern" dir/also1 "a file the pattern dir/also[1] matches"
+if [[ "$(git -C "$FORK" rev-parse HEAD)" == "$C2" ]]; then
+    pass "and HEAD is still the pin"
+else
+    bad "HEAD moved to $(git -C "$FORK" rev-parse HEAD) checking out again"
+fi
+printf 'a hand edit\n' > "$FORK/added"
+steps checkout "$FORK"
+expect_ok "a file a patch adds, edited by hand, is no obstacle to a third checkout"
+fork_has "and is put back as the patch writes it" added "added by the first patch"
+rm -rf "${PATCHES:?}" "${FORK:?}/target" "${FORK:?}/dir" "${FORK:?}/added" "${FORK:?}/sound.wav" "${FORK:?}/notes"
+cp "$WORK/exclude.kept" "$EXCLUDE"
+git -C "$FORK" checkout -q --force --detach "$C2"
+
+echo
 echo "fetch and build: cargo's arguments and environment"
 
 HOST=x86_64-jayostest-linux-gnu
