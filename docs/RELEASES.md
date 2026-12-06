@@ -38,6 +38,15 @@ runs at the tag; `notes` writes the release's notes, the commits since the
 release before it, counting only tags that verify as releases; and `publish`
 makes the GitHub release with them.
 
+The check and the publishing are two jobs. The check builds and runs code
+from crates.io, build scripts and all, so its job's token may read the
+repository and nothing more; only the job after it, which verifies the tag
+again and runs nothing but `tools/publish-release.sh`, holds a token that
+writes. In one job, the token that makes the release was in the runner's
+memory for every build script to read. `tests/shell/test-release.sh` holds
+each job's permissions, the order of the steps and what the publishing job
+runs.
+
 Ubuntu's runner has no mold, the linker the recipe builds with, so the
 workflow installs it from Ubuntu's archive before the check. Without it the
 check links with Rust's own linker and lists that link as not exercised.
@@ -86,4 +95,5 @@ with five cases listed as not exercised, the link through mold among them,
 and `gh release create` published the release.
 
 Read, not run: the step that installs mold before the check, added on
-2026-12-03.
+2026-12-03, and the two jobs the workflow has been split into since
+2026-12-06.
