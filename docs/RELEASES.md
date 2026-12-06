@@ -50,6 +50,9 @@ runs.
 Ubuntu's runner has no mold, the linker the recipe builds with, so the
 workflow installs it from Ubuntu's archive before the check. Without it the
 check links with Rust's own linker and lists that link as not exercised.
+Nor has it numpy, which `tests/shell/test-measure.sh` measures with, so the
+same step installs `python3-numpy`: without it that suite examines nothing
+and exits 2, and the check with it.
 
 Then, in JayOS, `tools/jayos-audio-release.sh <version> --apply` pins the
 release: it fetches the tag, verifies it against JayOS's own
@@ -94,6 +97,11 @@ RUN, on GitHub's runners, the workflow for `v2.0.0` and `v2.0.1` on
 with five cases listed as not exercised, the link through mold among them,
 and `gh release create` published the release.
 
+RUN, on GitHub's runners, the workflow for `v2.1.0` on 2026-12-04: its
+check exited 2, since `tests/shell/test-measure.sh` found no numpy and
+examined nothing, so no release was published. RUN here: that suite
+passes under numpy 1.26.4, the version Ubuntu 24.04 carries.
+
 Read, not run: the step that installs mold before the check, added on
-2026-12-03, and the two jobs the workflow has been split into since
-2026-12-06.
+2026-12-03; `python3-numpy` in it, and the two jobs the workflow has been
+split into, since 2026-12-06.
