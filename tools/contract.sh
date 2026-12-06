@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The contract: what a desktop that drives jayos-denoise may rely on.
+# The contract: what a desktop that drives jayos-audio may rely on.
 #
 #   tools/contract.sh            compare contract/ with what the code produces
 #   tools/contract.sh --write    rewrite contract/ from the code

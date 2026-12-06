@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The build, check and install steps of the jayos-denoise package.
+# The build, check and install steps of the jayos-audio package.
 #
 #   steps.sh pin                          print the plugin commit this tree pins
 #   steps.sh checkout <plugin-tree>       check that commit out, prove it is out, and

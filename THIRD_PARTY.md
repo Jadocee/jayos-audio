@@ -37,17 +37,19 @@ crate) under it, and the full DeepFilterNet 3 model,
 -- embedded in the `.so` with `include_bytes!`. makepkg clones the fork and
 `packaging/steps.sh` builds it, after applying `packaging/patches/` to it.
 
-The patch is the one part of the fork in this repository: a unified diff of
-`ladspa/src/lib.rs`, whose unchanged context lines -- three around each
-change, as git writes them -- are the fork's code, quoted so that `git apply`
-can find where each change goes. The changed lines are this package's. The
-patched file is the fork's file modified, so the patch is offered on the
+The two patches are the one part of the fork in this repository: unified
+diffs of `ladspa/src/lib.rs`, whose unchanged context lines -- three around
+each change, as git writes them -- are the fork's code, quoted so that `git
+apply` can find where each change goes, and 0002's new test,
+`ladspa/tests/worker_exits.rs`. The changed lines are this package's. The
+patched file is the fork's file modified, so the patches are offered on the
 fork's terms, MIT OR Apache-2.0 at the user's option, as the fork's
-`LICENSE` below asks of a contribution; it is not under this repository's
-MIT alone. It was written on 2026-10-17 against the pin.
+`LICENSE` below asks of a contribution; they are not under this
+repository's MIT alone. 0001 was written on 2026-10-17 against the pin, and
+0002 on 2026-11-07 on top of it.
 
 The fork's `LICENSE`, `LICENSE-MIT` and `LICENSE-APACHE` are installed with
-the package, under `/usr/share/licenses/jayos-denoise/DeepFilterNetPlus/`
+the package, under `/usr/share/licenses/jayos-audio/DeepFilterNetPlus/`
 (`packaging/steps.sh`, `package`). Both crates' `Cargo.toml` say
 `license = "MIT/Apache-2.0"` and `authors = ["Hendrik Schröter"]`, upstream's
 author, and the fork's README credits the DeepFilterNet contributors.
