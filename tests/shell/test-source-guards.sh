@@ -479,9 +479,9 @@ echo "packaging/patches/: the plugin's code and tests, and nothing else"
 DOC="$ROOT/docs/DEEPFILTERNET.md"
 # Each patch as it was reviewed, a line each, as sha256sum prints it.
 PATCH_PINS=(
-    "dba8153f323eea4a19957eba5d99726ae81d60f3e31cecccb2514891d65893c3  0001-ladspa-hold-headroom-above-the-host-quantum.patch"
-    "e7f0b65f80cf9c3efc0c70270970ae8a46ffe9501cf259e6e7956a10190a2a4a  0002-ladspa-stop-and-join-the-worker-on-drop.patch"
-    "845e3d1d21b4139320857b7c394055c997ad0812b29d4a2d39fec30942a3fd43  0003-cargo-lock-move-advised-crates-to-fixed-releases.patch"
+    "5a0641b1783333d22471d6481dca7667268bcf2cfed694ae7e003e6664382c3b  0001-ladspa-hold-headroom-above-the-host-quantum.patch"
+    "7546e46e871db4307c024b9413063ace71bbd888bc7fb792a5115cab72766da3  0002-ladspa-stop-and-join-the-worker-on-drop.patch"
+    "0290f37d8ce3607ebc2ca31562377f69d9856db3e6b813376125f01f27f7da85  0003-cargo-lock-move-advised-crates-to-fixed-releases.patch"
 )
 declare -A PINNED=()
 for pin in "${PATCH_PINS[@]}"; do

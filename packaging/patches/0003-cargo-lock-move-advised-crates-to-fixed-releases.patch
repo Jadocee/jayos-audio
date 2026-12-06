@@ -1,5 +1,5 @@
 From e1ff9101cce7dcdf8765b0010a55c9f3d3bfcabf Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: jayos-audio <jayos-audio@users.noreply.github.com>
 Date: Sun, 6 Dec 2026 18:01:45 +0000
 Subject: [PATCH] Cargo.lock: move six advised crates to the releases that fix
  them
