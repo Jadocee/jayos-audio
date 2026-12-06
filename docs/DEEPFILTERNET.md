@@ -8,7 +8,8 @@ disagree, the code is current: `packaging/steps.sh` holds every build flag,
 every proof and the file list; the `_commit=` line of `packaging/arch/PKGBUILD`
 is the pin, and `bash packaging/steps.sh pin` prints it;
 `packaging/patches/` holds what this package changes in the fork, each patch
-with its reason in its header; `strength_params()` in `src/jayos-audio`
+with its reason in its header, and `tests/shell/test-source-guards.sh` pins
+each by its sha256; `strength_params()` in `src/jayos-audio`
 holds the numbers behind each strength, and `tests/shell/test-engine.sh`
 fails unless the table under *Strength* states them.
 
@@ -310,8 +311,8 @@ nobody read would put that release inside the `.so` with every proof `check`
 makes still passing. That is the supply chain the pin and the lock protect,
 and the exception is this one patch, held three ways:
 
-* **Its bytes.** The suite pins the patch by its sha256, so an edit to it
-  fails until a reviewer pins the edit.
+* **Its bytes.** The suite pins it by its sha256, as it pins every patch
+  here, so an edit to it fails until a reviewer pins the edit.
 * **What it was reviewed to do.** The suite holds a table of the six moves,
   `LOCK_MOVES`, and reads the patch's hunks against it: each crate moved
   once, from the version named to the release named, on crates.io, its

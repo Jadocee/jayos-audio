@@ -47,12 +47,13 @@
 # `checkout`; `check` proves the tree it checks is that commit with every one
 # of them in it and nothing else. They are this package's changes to the
 # plugin, each with its reason in its own header, and docs/DEEPFILTERNET.md
-# names them. One changes the fork's Cargo.lock, which no other may, moving
-# crates RustSec has advisories against to the releases that fix them:
-# tests/shell/test-source-guards.sh holds it to its sha256 and to the moves
-# it was reviewed to make. A bump of the pin is the _commit= line and
-# whatever patch no longer applies to the new commit: the checkout stops on
-# that one, naming it, before anything is fetched.
+# names them. tests/shell/test-source-guards.sh pins each by its sha256. One
+# changes the fork's Cargo.lock, which no other may, moving crates RustSec
+# has advisories against to the releases that fix them, and that suite holds
+# it to the moves it was reviewed to make. A bump of the pin is the _commit=
+# line and whatever patch no longer applies to the new commit, refreshed and
+# pinned again: the checkout stops on that one, naming it, before anything
+# is fetched.
 #
 # WHY THIS FORK, WHY --no-default-features, WHAT A BUILD COSTS
 #

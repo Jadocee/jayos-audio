@@ -28,11 +28,12 @@
 #      the dependencies, no release-lto, no `| grep -q` (nor in the engine or
 #      the library, which run under the same pipefail).
 #   6. packaging/arch/PKGBUILD runs no cargo of its own.
-#   7. packaging/patches/ changes the plugin's code and tests and nothing
-#      else, but for one reviewed change to Cargo.lock: that patch's bytes
-#      pinned by sha256, the crates it moves and their versions named, and
-#      the advisories it fixes audited where cargo-audit is installed. Each
-#      patch gives its reason and is named in the document.
+#   7. packaging/patches/ is the patches reviewed, each pinned by its
+#      sha256, and they change the plugin's code and tests and nothing else,
+#      but for one change to Cargo.lock: the crates it moves and their
+#      versions named, and the advisories it fixes audited where cargo-audit
+#      is installed. Each patch gives its reason and is named in the
+#      document.
 #   8. rust/.cargo/config.toml links the programs with mold, with the flag
 #      packaging/steps.sh appends.
 #   9. The hosts' units sandbox each host as far as it is known to bear it,
@@ -436,15 +437,21 @@ fi
 # then this guard examined nothing; whoever removes the last patch removes
 # this guard with it.
 #
+# EVERY PATCH IS PINNED BY ITS SHA256, in PATCH_PINS. The rules above say
+# what a patch may touch; only its bytes say that it is the patch that was
+# read, and a patch is code the package builds into the .so from a source
+# the pin does not cover. So a patch changed, added or taken away fails here
+# until a reviewer pins the change, and pinning one is pasting
+# `sha256sum *.patch`, run in packaging/patches/, over the lines it replaces.
+#
 # THE ONE CHANGE TO THE LOCK. The lock is what an attack on the supply chain
 # would change: --locked and --frozen build whatever it names, and a crate
 # moved to a release nobody read would be inside the .so with every proof
 # above passing. But the fork's lock at the pin names releases RustSec has
 # advisories against, and the fork has no release that moves them and is
 # not this repository's to release. So LOCK_PATCH alone may change
-# Cargo.lock, and only as it was reviewed. Its bytes are the ones
-# LOCK_PATCH_SHA256 pins, so an edit to it fails here until a reviewer pins
-# the edit; it changes Cargo.lock and no other file; and what it does to the
+# Cargo.lock, and only as it was reviewed. Its bytes are pinned, as every
+# patch's are; it changes Cargo.lock and no other file; and what it does to the
 # lock is LOCK_MOVES and no more -- each crate there moved once, from the
 # version named to the release named, its checksum with it, and every other
 # line it changes either inside one of those crates' own entries or a
@@ -470,8 +477,18 @@ fi
 echo
 echo "packaging/patches/: the plugin's code and tests, and nothing else"
 DOC="$ROOT/docs/DEEPFILTERNET.md"
+# Each patch as it was reviewed, a line each, as sha256sum prints it.
+PATCH_PINS=(
+    "dba8153f323eea4a19957eba5d99726ae81d60f3e31cecccb2514891d65893c3  0001-ladspa-hold-headroom-above-the-host-quantum.patch"
+    "e7f0b65f80cf9c3efc0c70270970ae8a46ffe9501cf259e6e7956a10190a2a4a  0002-ladspa-stop-and-join-the-worker-on-drop.patch"
+    "845e3d1d21b4139320857b7c394055c997ad0812b29d4a2d39fec30942a3fd43  0003-cargo-lock-move-advised-crates-to-fixed-releases.patch"
+)
+declare -A PINNED=()
+for pin in "${PATCH_PINS[@]}"; do
+    read -r sum pinned_name <<<"$pin"
+    PINNED[$pinned_name]=$sum
+done
 LOCK_PATCH=0003-cargo-lock-move-advised-crates-to-fixed-releases.patch
-LOCK_PATCH_SHA256=845e3d1d21b4139320857b7c394055c997ad0812b29d4a2d39fec30942a3fd43
 # What it was reviewed to do: a crate, the version the pin locks, the
 # release that fixes it, and the advisories that release fixes. Each is the
 # smallest release its advisory names as patched, and one every requirement
@@ -559,15 +576,9 @@ lock_changes() {
 # lock_patch_holds <patch>: the guard's half for LOCK_PATCH. The touched
 # files are the loop's.
 lock_patch_holds() {
-    local p=$1 name=${1##*/} sum records row crate old new ids got kind blk sign text
+    local p=$1 name=${1##*/} records row crate old new ids got kind blk sign text
     local ref_re='^"([^" ]+) ([^" ]+)",?$'
     local -A OLD=() NEW=() DROPS=() ADDS=()
-    sum=$(sha256sum < "$p" | cut -d' ' -f1)
-    if [[ "$sum" == "$LOCK_PATCH_SHA256" ]]; then
-        pass "$name is the patch reviewed, by its sha256"
-    else
-        bad "$name's sha256 is $sum, not the $LOCK_PATCH_SHA256 reviewed; an edit is pinned only once it is reviewed"
-    fi
     records=$(lock_changes < "$p")
     for row in "${LOCK_MOVES[@]}"; do
         read -r crate old new ids <<<"$row"
@@ -724,8 +735,18 @@ if (( ${#PATCH_FILES[@]} == 0 )); then
     bad "packaging/patches/ holds no patch; this guard examined nothing"
 else
     lock_seen=0
+    declare -A PRESENT=()
     for p in "${PATCH_FILES[@]}"; do
         name=${p##*/}
+        PRESENT[$name]=1
+        sum=$(sha256sum < "$p" | cut -d' ' -f1)
+        if [[ -z "${PINNED[$name]:-}" ]]; then
+            bad "$name is pinned by no sha256; a patch is applied to the fork only once its bytes are reviewed and pinned here"
+        elif [[ "$sum" == "${PINNED[$name]}" ]]; then
+            pass "$name is the patch reviewed, by its sha256"
+        else
+            bad "$name's sha256 is $sum, not the ${PINNED[$name]} reviewed; an edit is pinned only once it is reviewed"
+        fi
         touched=$(sed -n -E 's|^diff --git a/([^ ]+) b/.*$|\1|p; s|^\+\+\+ b/(.*)$|\1|p' "$p" | awk '!seen[$0]++')
         if [[ -z "$touched" ]]; then
             bad "$name names no file; it is no patch git apply would read"
@@ -757,6 +778,12 @@ else
     if (( ! lock_seen )); then
         bad "packaging/patches/$LOCK_PATCH, the one change the lock may take, is gone; the advisories it fixes are back in the build"
     fi
+    # A pin whose patch is gone is a change to what the fork is built with
+    # as much as an edit is, and is pinned away only once it is reviewed.
+    while IFS= read -r name; do
+        [[ -n "$name" && "$name" != "$LOCK_PATCH" && -z "${PRESENT[$name]:-}" ]] \
+            && bad "packaging/patches/$name is pinned, and gone; a patch is taken away only with its pin"
+    done < <(printf '%s\n' "${!PINNED[@]}" | LC_ALL=C sort)
 fi
 
 echo
