@@ -13,15 +13,15 @@ leaves out `now_unix`, which neither program calls. Its header says so.
 | | |
 |---|---|
 | Repository | `https://github.com/Jadocee/jayos` |
-| Commit | `d6da6f9c5f7dc194cde6dd53dd738b8d8148e7bf` (2026-12-03) |
-| Branch it was taken from | `ccr-3147b012-y550t7` |
+| Commit | `c398cfae8fc9cc80f6b116311d9f91c85bd3abce` (2026-12-04) |
+| Branch it was taken from | `dev` |
 | Path there | `rust/crates/jayos-core/` |
 
 | File | sha256 |
 |---|---|
 | `Cargo.toml` | `670d93e5d5130428d7c0f76ffd18acaeceda1d3119c99b8d3e6dc3a97e2f4f26` |
-| `src/cli.rs` | `db6fa76edaffca30ea00e79df569c065b3ac279c88c8ba0adbd90cbf67871376` |
-| `src/emit.rs` | `c9ef26b4a3168c3283f2cc3c98a9a0079aa051982f963573c49429b2e83ceb0a` |
+| `src/cli.rs` | `cfce53772d302a8714c5cd2987fe1d85214222566793103cf9fce16529529a8b` |
+| `src/emit.rs` | `ee184e59cd51af48eae3c45643dbafafc04b31ac220da1e3e1f10fc9ebe5f5af` |
 | `src/paths.rs` | `48b009544b9294fcdac5d817acfd9f3376f61f8e0304651309993f508346bf45` |
 | `src/proc.rs` | `57a6091627399c710fb5bd470bab5f646c84a1ae6471bdce41fe7c62d6678fe8` |
 | `src/pw_route.rs` | `1bdf159258162acd0985e16c6aeeff0091154b636ade246cf9308283ef9282bd` |
