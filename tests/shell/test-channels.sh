@@ -20,7 +20,7 @@
 # playback side; that the watcher follows a device a person chooses and
 # undoes anything else's move of the playback side; and that a name no device
 # has, given or made the default, is refused and never reaches the host's
-# configuration.
+# configuration, which no link at its name or the run directory's redirects.
 #
 # Then under a real PipeWire and WirePlumber, in a box of their own with two
 # stand-in devices: a tone played into the default output comes out of the
@@ -403,6 +403,23 @@ check "the host runs PipeWire on the configuration it wrote" "-c $WORK/run/jayos
     "$(cat "$ST/pipewire.args" 2>/dev/null)"
 says "which plays on the device recorded" 'target.object = "alsa_output.headphones"' "$(cat "$WORK/run/jayos-audio/channels.conf")"
 check "and its watcher reads the default metadata as it changes" 1 "$(calls 'pw-metadata -n default -m')"
+# What `pipewire -c` reads is written so that nothing at its name redirects
+# the write (src/jayos-audio, write_config).
+fresh
+state "mono=on" "output=alsa_output.headphones"
+mkdir -p "$WORK/run/jayos-audio"
+printf 'precious\n' > "$WORK/outside"
+ln -s "$WORK/outside" "$WORK/run/jayos-audio/channels.conf"
+engine channels host
+check "a link at the configuration's name is replaced, not written through" "precious|file" \
+    "$(cat "$WORK/outside")|$([[ -f "$WORK/run/jayos-audio/channels.conf" && ! -L "$WORK/run/jayos-audio/channels.conf" ]] && echo file)"
+fresh
+mkdir -p "$WORK/run" "$WORK/elsewhere"
+ln -s "$WORK/elsewhere" "$WORK/run/jayos-audio"
+engine channels host
+check "a run directory that is a link is refused, running nothing and writing nothing" "1|absent|0" \
+    "$RC|$([[ -e "$ST/pipewire.args" ]] && echo ran || echo absent)|$(find "$WORK/elsewhere" -mindepth 1 | grep -c .)"
+rm -f "${WORK:?}/run/jayos-audio"
 
 # The watcher, fed a run of changes.
 fresh

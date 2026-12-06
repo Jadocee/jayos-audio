@@ -94,6 +94,14 @@ configuration; `contract/config.<strength>.conf` holds each, byte for byte.
   device is held to the same. RUN against the stand-ins of
   `tests/shell/test-engine.sh` and `tests/shell/test-channels.sh`; no
   PipeWire has been handed such a name.
+- **What `pipewire -c` reads.** Each host's configuration is written under
+  a name `mktemp` made, then renamed over its own, so whatever stands at
+  that name -- a link among them -- is replaced rather than written
+  through. The run directory is made 0700, and one that is a symbolic link
+  or another user's is refused. The state files and the floor's stamp are
+  written the same way. RUN against the stand-ins of
+  `tests/shell/test-engine.sh`, `tests/shell/test-channels.sh` and
+  `tests/shell/test-floor.sh`.
 - **The source applications record.** The playback side,
   `jayos_denoise_source`, `Audio/Source`, described "Microphone (noise
   suppressed)", is made the default input through
