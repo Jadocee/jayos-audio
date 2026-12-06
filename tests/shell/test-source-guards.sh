@@ -11,9 +11,10 @@
 # rewritten past recognition, and that pass would be evidence of nothing.
 # There is no exit 2. Everything here needs only bash, sed, grep and awk, and
 # a file this tree ships being absent is a defect in the tree, not a tool the
-# machine lacks.
+# machine lacks; the two readings that need more -- python3's tomllib, and
+# systemd-analyze -- are each a counted skip where it is missing.
 #
-# The seven guards, each with its reason where it runs:
+# The nine guards, each with its reason where it runs:
 #
 #   1. src/jayos-audio reads no settings.
 #   2. Never the global bypass, never the command line's -b or -l, never
@@ -27,6 +28,10 @@
 #   6. packaging/arch/PKGBUILD runs no cargo of its own.
 #   7. packaging/patches/ changes the plugin's code and tests and nothing
 #      else, and each patch gives its reason and is named in the document.
+#   8. rust/.cargo/config.toml links the programs with mold, with the flag
+#      packaging/steps.sh appends.
+#   9. The hosts' units sandbox each host as far as it is known to bear it,
+#      and no further.
 #
 # Guard 2 overlaps tests/shell/test-engine.sh's "what the code never does",
 # which strips whole-line comments only; this one strips trailing ones too and
@@ -486,6 +491,67 @@ if grep -qxF 'MOLD_FLAG="-C link-arg=-fuse-ld=mold"' <(grep -vE '^[[:space:]]*#'
     pass "and packaging/steps.sh appends the same flag"
 else
     bad "packaging/steps.sh's MOLD_FLAG is not the flag rust/.cargo/config.toml gives"
+fi
+
+# ── 9. the hosts' units: the sandboxing each host bears ─────────────────────
+#
+# Each unit runs its host under four of the six directives PipeWire's own
+# filter-chain.service runs `pipewire -c` under, and under none the host is
+# known not to bear or has not run under: RestrictRealtime refuses the real
+# time a host is for, MemoryDenyWriteExecute and SystemCallFilter would end a
+# host whose code they refused as the filter starts, ProtectHome would stop
+# the channel host's watcher recording its device, and the namespaced ones a
+# user unit is given only in a user namespace of its own. Each unit's comment
+# gives the reasons. Where systemd-analyze is installed it reads each unit as
+# systemd would, so that a directive misspelt, which systemd passes over with
+# a warning and runs the host unsandboxed, fails here.
+echo
+echo "the hosts' units: the sandboxing each host bears"
+SANDBOX=(NoNewPrivileges=yes LockPersonality=yes RestrictNamespaces=yes SystemCallArchitectures=native)
+UNITS=("$ROOT/systemd/jayos-audio-denoise.service" "$ROOT/systemd/jayos-audio-channels.service")
+for unit in "${UNITS[@]}"; do
+    name=${unit##*/}
+    if [[ ! -f "$unit" ]]; then
+        bad "$name is gone"
+        continue
+    fi
+    service=$(sed -n '/^\[Service\]$/,/^\[/p' "$unit" | grep -vE '^[[:space:]]*(#|$)')
+    found "$name" "$service" '^ExecStart=/usr/lib/jayos-audio/jayos-audio ' "its [Service] section" || continue
+    for d in "${SANDBOX[@]}"; do
+        if [[ $(grep -cxF "$d" <<<"$service") == 1 ]]; then
+            pass "$name: $d, once, in [Service]"
+        else
+            bad "$name: $d is not in [Service], once"
+        fi
+    done
+    lacks "$name" "$service" '^(RestrictRealtime|MemoryDenyWriteExecute|SystemCallFilter|ProtectHome|ProtectSystem|PrivateUsers|PrivateTmp)=' \
+        "it sets nothing the host is not known to bear"
+done
+if ! command -v systemd-analyze >/dev/null 2>&1; then
+    echo "  skip the units as systemd reads them not exercised: no systemd-analyze"
+else
+    XDG_SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/jayos-audio-guards.XXXXXX") || XDG_SCRATCH=""
+    for unit in "${UNITS[@]}"; do
+        name=${unit##*/}
+        [[ -f "$unit" && -n "$XDG_SCRATCH" ]] || continue
+        read_as=$(XDG_RUNTIME_DIR="$XDG_SCRATCH" systemd-analyze security --offline=true --user "$unit" 2>&1)
+        if ! grep -q 'Overall exposure level' <<<"$read_as"; then
+            echo "  skip $name as systemd reads it not exercised: systemd-analyze security --offline did not run here"
+            continue
+        fi
+        warned=$(grep -iE 'unknown (key|section)|ignoring' <<<"$read_as")
+        missing=""
+        for d in 'NoNewPrivileges=' 'LockPersonality=' 'SystemCallArchitectures=' 'RestrictNamespaces=~user'; do
+            grep -qF "✓ $d" <<<"$read_as" || missing+=" $d"
+        done
+        if [[ -z "$warned" && -z "$missing" ]]; then
+            pass "$name: systemd reads every line, and takes the four"
+        else
+            bad "$name: systemd does not take it as written:${missing:+ not set:$missing}"
+            show "$warned"
+        fi
+    done
+    [[ -n "$XDG_SCRATCH" ]] && rm -rf "${XDG_SCRATCH:?}"
 fi
 
 echo

@@ -174,6 +174,27 @@ time.
 None of this has run under rtkit: the containers it was written in have none.
 `tests/shell/test-engine.sh` runs `realtime` against a stand-in `/proc`.
 
+**The units' sandboxing.** Both hosts' units run them under four of the six
+directives PipeWire's own `filter-chain.service` runs `pipewire -c` under
+(`src/daemon/systemd/user/` at PipeWire's `b3afa63`, read):
+`NoNewPrivileges`, `LockPersonality`, `RestrictNamespaces` and
+`SystemCallArchitectures=native`. None of them touches real time, which
+rtkit grants from outside, over D-Bus. Not taken: upstream's other two,
+`MemoryDenyWriteExecute` and `SystemCallFilter`, which no host here has run
+under; `RestrictRealtime`, which refuses the real time a host is for;
+`ProtectHome`, which would stop the channel host's watcher recording its
+device; and the directives a user unit is given only in a user namespace of
+its own. Each unit's comment gives its reasons, and
+`tests/shell/test-source-guards.sh` holds them, reading each unit through
+`systemd-analyze security --offline` where it is installed. RUN on
+2026-12-06, in a container with PipeWire 1.0.5 and WirePlumber 0.4.17 and
+no systemd to start a unit: `tests/shell/test-host.sh`'s box with the plugin
+built from the pin and both patches, and `tests/shell/test-channels.sh`'s,
+each with its host started under no_new_privs and seccomp filters shaped as
+systemd applies the other three -- `NoNewPrivs` 1 and `Seccomp` 2 in the
+host's own status -- passed every case, the white noise 46.5 dB quieter.
+Read, not run: systemd applying them, and rtkit answering a host under them.
+
 ## The microphone stuttering in calls
 
 `share/pipewire/pipewire-pulse.conf.d/60-jayos-capture-latency.conf` sets
