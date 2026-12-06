@@ -47,9 +47,12 @@
 # `checkout`; `check` proves the tree it checks is that commit with every one
 # of them in it and nothing else. They are this package's changes to the
 # plugin, each with its reason in its own header, and docs/DEEPFILTERNET.md
-# names them. A bump of the pin is the _commit= line and whatever patch no
-# longer applies to the new commit: the checkout stops on that one, naming
-# it, before anything is fetched.
+# names them. One changes the fork's Cargo.lock, which no other may, moving
+# crates RustSec has advisories against to the releases that fix them:
+# tests/shell/test-source-guards.sh holds it to its sha256 and to the moves
+# it was reviewed to make. A bump of the pin is the _commit= line and
+# whatever patch no longer applies to the new commit: the checkout stops on
+# that one, naming it, before anything is fetched.
 #
 # WHY THIS FORK, WHY --no-default-features, WHAT A BUILD COSTS
 #
@@ -223,9 +226,10 @@ step_fetch() {
     local tree host
     tree=$(tree_arg "${1:-}") || exit 1
     cargo_env "$tree"
-    # The lockfile is the pin for everything the commit id does not cover:
-    # --locked refuses to resolve anything Cargo.lock does not already name,
-    # and the host target keeps the fetch to what this machine builds.
+    # The lockfile, as checkout's patches leave it, is the pin for everything
+    # the commit id does not cover: --locked refuses to resolve anything
+    # Cargo.lock does not already name, and the host target keeps the fetch
+    # to what this machine builds.
     host=$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')
     [[ -n "$host" ]] || die "rustc did not say which target this host is; is a toolchain selected? (rustup default stable)"
     ( cd "$tree" && cargo fetch --locked --target "$host" ) || die "cargo fetch failed"

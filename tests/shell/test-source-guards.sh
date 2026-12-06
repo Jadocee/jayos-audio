@@ -9,10 +9,12 @@
 # could not be found, which is reported as a failure, never as a pass: a grep
 # for something forbidden passes over a file that is missing, emptied or
 # rewritten past recognition, and that pass would be evidence of nothing.
-# There is no exit 2. Everything here needs only bash, sed, grep and awk, and
-# a file this tree ships being absent is a defect in the tree, not a tool the
-# machine lacks; the two readings that need more -- python3's tomllib, and
-# systemd-analyze -- are each a counted skip where it is missing.
+# There is no exit 2. Everything here needs only bash, coreutils, sed, grep
+# and awk, and a file this tree ships being absent is a defect in the tree,
+# not a tool the machine lacks; the three readings that need more --
+# python3's tomllib, systemd-analyze, and cargo-audit with an advisory
+# database and jq to read its report -- are each a counted skip where it is
+# missing.
 #
 # The nine guards, each with its reason where it runs:
 #
@@ -27,7 +29,10 @@
 #      the library, which run under the same pipefail).
 #   6. packaging/arch/PKGBUILD runs no cargo of its own.
 #   7. packaging/patches/ changes the plugin's code and tests and nothing
-#      else, and each patch gives its reason and is named in the document.
+#      else, but for one reviewed change to Cargo.lock: that patch's bytes
+#      pinned by sha256, the crates it moves and their versions named, and
+#      the advisories it fixes audited where cargo-audit is installed. Each
+#      patch gives its reason and is named in the document.
 #   8. rust/.cargo/config.toml links the programs with mold, with the flag
 #      packaging/steps.sh appends.
 #   9. The hosts' units sandbox each host as far as it is known to bear it,
@@ -423,24 +428,302 @@ fi
 # crate, one that touched Cargo.lock would move what --locked pins with no
 # proof noticing, and one that touched models/ would change the tarball the
 # .so is compared against. So a patch may change files under ladspa/src/ and
-# ladspa/tests/ -- the plugin and its tests -- and no other. And each says
-# why in its own header, a Subject: line as git format-patch writes one, and
-# docs/DEEPFILTERNET.md names it: the document says what the plugin is, and a
-# patch it did not name would be a plugin it does not describe. A tree with
-# no patch fails here, because then this guard examined nothing; whoever
-# removes the last patch removes this guard with it.
+# ladspa/tests/ -- the plugin and its tests -- and no other, but for the one
+# change to the lock below. And each says why in its own header, a Subject:
+# line as git format-patch writes one, and docs/DEEPFILTERNET.md names it:
+# the document says what the plugin is, and a patch it did not name would be
+# a plugin it does not describe. A tree with no patch fails here, because
+# then this guard examined nothing; whoever removes the last patch removes
+# this guard with it.
+#
+# THE ONE CHANGE TO THE LOCK. The lock is what an attack on the supply chain
+# would change: --locked and --frozen build whatever it names, and a crate
+# moved to a release nobody read would be inside the .so with every proof
+# above passing. But the fork's lock at the pin names releases RustSec has
+# advisories against, and the fork has no release that moves them and is
+# not this repository's to release. So LOCK_PATCH alone may change
+# Cargo.lock, and only as it was reviewed. Its bytes are the ones
+# LOCK_PATCH_SHA256 pins, so an edit to it fails here until a reviewer pins
+# the edit; it changes Cargo.lock and no other file; and what it does to the
+# lock is LOCK_MOVES and no more -- each crate there moved once, from the
+# version named to the release named, its checksum with it, and every other
+# line it changes either inside one of those crates' own entries or a
+# dependency's reference to one by version, re-pointed from the old version
+# to the new. A name, a source or a [[package]] line changed anywhere, or a
+# version or a checksum outside those entries, is refused, so no crate is
+# added, dropped, re-sourced or moved that the table does not name. The hash
+# holds the bytes and the table says what they were reviewed to do, so a
+# patch that does more is refused even with its hash pinned again. cargo
+# checks every crate it downloads against the checksum the lock names, and a
+# crates.io release never changes, so a wrong checksum fails the fetch
+# rather than admitting another crate. And a LOCK_PATCH that is gone fails
+# here: the advisories it fixes would be back in the build with nothing
+# saying so.
+#
+# Where cargo-audit, an advisory database and jq are installed, the entries
+# the patch replaces and the entries it writes are each written out as a
+# lock of their own and audited, offline: every advisory LOCK_MOVES names has
+# to be reported against the first, which shows that the database knows it
+# and that it is against the version replaced, and none against the second.
+# Without the three, or with a database that does not hold an advisory yet,
+# that reading is a counted skip, as the other readings that need more are.
 echo
 echo "packaging/patches/: the plugin's code and tests, and nothing else"
 DOC="$ROOT/docs/DEEPFILTERNET.md"
+LOCK_PATCH=0003-cargo-lock-move-advised-crates-to-fixed-releases.patch
+LOCK_PATCH_SHA256=845e3d1d21b4139320857b7c394055c997ad0812b29d4a2d39fec30942a3fd43
+# What it was reviewed to do: a crate, the version the pin locks, the
+# release that fixes it, and the advisories that release fixes. Each is the
+# smallest release its advisory names as patched, and one every requirement
+# on the crate already allows, so no Cargo.toml has to change for it.
+LOCK_MOVES=(
+    "crossbeam-channel 0.5.12 0.5.15 RUSTSEC-2025-0024"
+    "bytes 1.6.0 1.11.1 RUSTSEC-2026-0007"
+    "tar 0.4.40 0.4.45 RUSTSEC-2026-0067,RUSTSEC-2026-0068"
+    "anyhow 1.0.82 1.0.103 RUSTSEC-2026-0190"
+    "memmap2 0.9.4 0.9.11 RUSTSEC-2026-0186"
+    "rand 0.8.5 0.8.6 RUSTSEC-2026-0097"
+)
 PATCH_FILES=()
 for p in "$ROOT"/packaging/patches/*.patch; do
     [[ -f "$p" ]] && PATCH_FILES+=("$p")
 done
 # One name per line, for the lines that list what a patch touched.
 joined() { awk 'NR > 1 { printf "," } { printf "%s", $0 } END { print "" }'; }
+
+# lock_changes < <patch>: what a patch does to Cargo.lock, a record a line --
+#   move <crate> <old> <new> <source>  a version line changed in <crate>'s entry
+#   sum <crate> <old> <new>            its checksum line
+#   dep <crate> <-|+> <line>           a line of a dependency list changed, in
+#                                      <crate>'s entry, or - where the hunk
+#                                      does not show whose
+#   stray <-|+><line>                  any other line changed
+# An entry is named by the name line above it in the hunk, which git's three
+# lines of context always show above a version: Cargo.lock writes a version
+# straight under its name. A missing version or checksum reads as -. Hunks
+# are read by the counts in their headers, as git apply reads them, so the
+# "-- " git format-patch signs a patch with is not taken for a line removed;
+# another file's hunks are counted past and not read, since the loop refuses
+# the file itself.
+lock_changes() {
+    awk '
+        function flush() {
+            if (blk != "" && (ov != "" || nv != ""))
+                print "move", blk, (ov == "" ? "-" : ov), (nv == "" ? "-" : nv), (src == "" ? "-" : src)
+            if (blk != "" && (os != "" || ns != ""))
+                print "sum", blk, (os == "" ? "-" : os), (ns == "" ? "-" : ns)
+            blk = ""; ov = ""; nv = ""; os = ""; ns = ""; src = ""
+        }
+        function quoted(s) { sub(/^[a-z]+ = "/, "", s); sub(/"$/, "", s); return s }
+        /^diff --git / { flush(); indiff = 1; inlock = ($3 == "a/Cargo.lock"); next }
+        indiff && left_old == 0 && left_new == 0 && /^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/ {
+            flush()
+            left_old = split(substr($2, 2), a, ",") > 1 ? a[2] + 0 : 1
+            left_new = split(substr($3, 2), b, ",") > 1 ? b[2] + 0 : 1
+            next
+        }
+        left_old > 0 || left_new > 0 {
+            sign = substr($0, 1, 1); text = substr($0, 2)
+            if (sign == "\\") next
+            if (sign == " ") { left_old--; left_new-- }
+            else if (sign == "-") left_old--
+            else if (sign == "+") left_new--
+            else { print "stray", $0; left_old = 0; left_new = 0; next }
+            if (!inlock) next
+            if (text == "[[package]]") { flush(); if (sign != " ") print "stray", sign text; next }
+            if (text ~ /^name = "[^"]*"$/) {
+                flush()
+                if (sign != " ") print "stray", sign text
+                else blk = quoted(text)
+                next
+            }
+            if (sign == " ") { if (text ~ /^source = "[^"]*"$/) src = quoted(text); next }
+            if (blk != "" && text ~ /^version = "[^"]*"$/) {
+                if (sign == "-") ov = quoted(text); else nv = quoted(text)
+                next
+            }
+            if (blk != "" && text ~ /^checksum = "[0-9a-f]+"$/ && length(quoted(text)) == 64) {
+                if (sign == "-") os = quoted(text); else ns = quoted(text)
+                next
+            }
+            if (text == "dependencies = [" || text == "]" || text ~ /^ "[^"]+",?$/) {
+                print "dep", (blk == "" ? "-" : blk), sign, text
+                next
+            }
+            print "stray", sign text
+        }
+        END { flush() }
+    '
+}
+
+# lock_patch_holds <patch>: the guard's half for LOCK_PATCH. The touched
+# files are the loop's.
+lock_patch_holds() {
+    local p=$1 name=${1##*/} sum records row crate old new ids got kind blk sign text
+    local ref_re='^"([^" ]+) ([^" ]+)",?$'
+    local -A OLD=() NEW=() DROPS=() ADDS=()
+    sum=$(sha256sum < "$p" | cut -d' ' -f1)
+    if [[ "$sum" == "$LOCK_PATCH_SHA256" ]]; then
+        pass "$name is the patch reviewed, by its sha256"
+    else
+        bad "$name's sha256 is $sum, not the $LOCK_PATCH_SHA256 reviewed; an edit is pinned only once it is reviewed"
+    fi
+    records=$(lock_changes < "$p")
+    for row in "${LOCK_MOVES[@]}"; do
+        read -r crate old new ids <<<"$row"
+        OLD[$crate]=$old
+        NEW[$crate]=$new
+        got=$(awk -v c="$crate" '$1 == "move" && $2 == c { print $3, $4, $5 }' <<<"$records")
+        if [[ "$got" == "$old $new registry+https://github.com/rust-lang/crates.io-index" ]]; then
+            pass "$name moves $crate from $old to $new, on crates.io"
+        elif [[ -z "$got" ]]; then
+            bad "$name does not move $crate: the lock after it keeps $old, which ${ids//,/ and } is against"
+        else
+            bad "$name moves $crate as '$(paste -sd';' - <<<"$got")', where the table says $old to $new, on crates.io"
+        fi
+        got=$(awk -v c="$crate" '$1 == "sum" && $2 == c && $3 ~ /^[0-9a-f]+$/ && $4 ~ /^[0-9a-f]+$/ && $3 != $4 { n++ } END { print n + 0 }' <<<"$records")
+        if [[ "$got" == 1 ]]; then
+            pass "and its checksum with it"
+        else
+            bad "$name does not change $crate's checksum once, from one sum to another"
+        fi
+    done
+    while read -r kind blk sign text; do
+        [[ -n "$kind" ]] || continue
+        case "$kind" in
+            move)
+                [[ -n "${OLD[$blk]:-}" ]] || bad "$name moves $blk, which the table does not name"
+                ;;
+            sum)
+                [[ -n "${OLD[$blk]:-}" ]] || bad "$name changes the checksum of $blk, which the table does not name"
+                ;;
+            dep)
+                # Inside a moved crate's own entry, its new release's
+                # dependencies; anywhere else, only a reference to a moved
+                # crate by version, from the old one to the new.
+                [[ -n "${OLD[$blk]:-}" ]] && continue
+                if [[ "$text" =~ $ref_re && -n "${OLD[${BASH_REMATCH[1]}]:-}" ]]; then
+                    crate=${BASH_REMATCH[1]}
+                    if [[ "$sign" == - && "${BASH_REMATCH[2]}" == "${OLD[$crate]}" ]]; then
+                        DROPS[$crate]=$(( ${DROPS[$crate]:-0} + 1 ))
+                        continue
+                    elif [[ "$sign" == + && "${BASH_REMATCH[2]}" == "${NEW[$crate]}" ]]; then
+                        ADDS[$crate]=$(( ${ADDS[$crate]:-0} + 1 ))
+                        continue
+                    fi
+                fi
+                bad "$name changes a dependency outside the entries it moves: $sign$text"
+                ;;
+            stray)
+                bad "$name changes a line no move needs: ${blk}${sign:+ $sign}${text:+ $text}"
+                ;;
+            *)
+                bad "$name could not be read as a change to Cargo.lock: $kind $blk $sign $text"
+                ;;
+        esac
+    done <<<"$records"
+    for row in "${LOCK_MOVES[@]}"; do
+        read -r crate _ <<<"$row"
+        if [[ "${DROPS[$crate]:-0}" != "${ADDS[$crate]:-0}" ]]; then
+            bad "$name drops ${DROPS[$crate]:-0} references to $crate ${OLD[$crate]} and adds ${ADDS[$crate]:-0} to ${NEW[$crate]}"
+        elif [[ "${DROPS[$crate]:-0}" != 0 ]]; then
+            pass "and re-points the ${DROPS[$crate]} references to $crate by version"
+        fi
+    done
+    lock_patch_audited "$name" "$records"
+}
+
+# lock_patch_audited <name> <records>: the entries the patch replaces, and
+# the ones it writes, under cargo audit. --no-fetch and --no-yanked, so that
+# nothing is asked of the network; --stale, since an old database is still
+# evidence about the advisories it holds, and the first lock shows that it
+# holds them. The skips each name what the machine lacks.
+lock_patch_audited() {
+    local name=$1 records=$2 db audit side lock report row crate old new ids id missing="" scratch
+    db="${CARGO_HOME:-$HOME/.cargo}/advisory-db"
+    audit=$(command -v cargo-audit) || audit=""
+    if [[ -z "$audit" ]]; then
+        echo "  skip $name under cargo audit not exercised: no cargo-audit"
+        return
+    elif ! command -v jq >/dev/null 2>&1; then
+        echo "  skip $name under cargo audit not exercised: no jq to read its report"
+        return
+    elif [[ ! -d "$db/crates" ]]; then
+        echo "  skip $name under cargo audit not exercised: no advisory database at $db"
+        return
+    fi
+    for row in "${LOCK_MOVES[@]}"; do
+        read -r crate old new ids <<<"$row"
+        for id in ${ids//,/ }; do
+            [[ -f "$db/crates/$crate/$id.md" ]] || missing+=" $id"
+        done
+    done
+    if [[ -n "$missing" ]]; then
+        echo "  skip $name under cargo audit not exercised: the database at $db does not hold$missing"
+        return
+    fi
+    scratch=$(mktemp -d "${TMPDIR:-/tmp}/jayos-audio-lock.XXXXXX") || {
+        echo "  skip $name under cargo audit not exercised: no scratch directory for its locks"
+        return
+    }
+    # Each side's entries as the patch has them, less the dependency lists,
+    # which would name packages these locks do not hold; an entry with no
+    # version on a side is not written on it, and the checks below say so.
+    for side in old new; do
+        lock="$scratch/$side.lock"
+        awk -v side="$side" '$1 == "move" && (side == "old" ? $3 : $4) != "-" { print $2, (side == "old" ? $3 : $4) }' \
+            <<<"$records" > "$scratch/$side.entries"
+        { echo 'version = 3'
+          awk -v side="$side" '
+              $1 == "move" && (side == "old" ? $3 : $4) != "-" {
+                  v[$2] = (side == "old" ? $3 : $4); s[$2] = $5; order[++n] = $2
+              }
+              $1 == "sum" { c[$2] = (side == "old" ? $3 : $4) }
+              END {
+                  for (i = 1; i <= n; i++) {
+                      k = order[i]
+                      printf "\n[[package]]\nname = \"%s\"\nversion = \"%s\"\n", k, v[k]
+                      if (s[k] != "-") printf "source = \"%s\"\n", s[k]
+                      if (c[k] ~ /^[0-9a-f]+$/) printf "checksum = \"%s\"\n", c[k]
+                  }
+              }' <<<"$records"
+        } > "$lock"
+        report=$("$audit" audit --no-fetch --no-yanked --stale --db "$db" --file "$lock" --json 2>"$scratch/$side.err" \
+                 | jq -r 'select(.database["advisory-count"] > 0)
+                          | "ran", ((.vulnerabilities.list[]?, (.warnings // {} | .[]? | .[]?))
+                                    | select(.advisory != null)
+                                    | "\(.advisory.id) \(.package.name) \(.package.version)")' 2>/dev/null)
+        if [[ "$(head -n 1 <<<"$report")" != ran ]]; then
+            echo "  skip $name under cargo audit not exercised: cargo-audit did not run here: $(head -n 1 "$scratch/$side.err")"
+            rm -rf "${scratch:?}"
+            return
+        fi
+        printf '%s\n' "$report" > "$scratch/$side.report"
+    done
+    for row in "${LOCK_MOVES[@]}"; do
+        read -r crate old new ids <<<"$row"
+        for id in ${ids//,/ }; do
+            if grep -qxF "$id $crate $old" "$scratch/old.report"; then
+                pass "cargo audit reports $id against $crate $old, the entry the patch replaces"
+            else
+                bad "cargo audit does not report $id against $crate $old, so the entry the patch replaces is not the one $id is against"
+            fi
+            if ! grep -qxF "$crate $new" "$scratch/new.entries"; then
+                bad "$name writes no $crate $new for cargo audit to find $id gone from"
+            elif grep -q "^$id " "$scratch/new.report"; then
+                bad "cargo audit still reports $id against what $name writes: $(grep "^$id " "$scratch/new.report" | paste -sd';' -)"
+            else
+                pass "and nothing against $crate $new, the entry it writes"
+            fi
+        done
+    done
+    rm -rf "${scratch:?}"
+}
+
 if (( ${#PATCH_FILES[@]} == 0 )); then
     bad "packaging/patches/ holds no patch; this guard examined nothing"
 else
+    lock_seen=0
     for p in "${PATCH_FILES[@]}"; do
         name=${p##*/}
         touched=$(sed -n -E 's|^diff --git a/([^ ]+) b/.*$|\1|p; s|^\+\+\+ b/(.*)$|\1|p' "$p" | awk '!seen[$0]++')
@@ -448,7 +731,12 @@ else
             bad "$name names no file; it is no patch git apply would read"
             continue
         fi
-        outside=$(grep -vE '^ladspa/(src|tests)/' <<<"$touched") || true
+        if [[ "$name" == "$LOCK_PATCH" ]]; then
+            lock_seen=1
+            outside=$(grep -vxF 'Cargo.lock' <<<"$touched") || true
+        else
+            outside=$(grep -vE '^ladspa/(src|tests)/' <<<"$touched") || true
+        fi
         if [[ -z "$outside" ]]; then
             pass "$name changes only $(joined <<<"$touched")"
         else
@@ -464,7 +752,11 @@ else
         else
             bad "docs/DEEPFILTERNET.md does not name $name"
         fi
+        [[ "$name" == "$LOCK_PATCH" ]] && lock_patch_holds "$p"
     done
+    if (( ! lock_seen )); then
+        bad "packaging/patches/$LOCK_PATCH, the one change the lock may take, is gone; the advisories it fixes are back in the build"
+    fi
 fi
 
 echo
