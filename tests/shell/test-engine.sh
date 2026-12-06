@@ -16,10 +16,12 @@
 # default somebody else chose; that `input` moves a running filter through the
 # capture stream's target.object, and `strength` sets a running filter's
 # controls live and restarts it only where that fails; that the host runs
-# PipeWire on the configuration it wrote; that a denoise preset 1.x left in
-# EasyEffects is bypassed and never deleted; that `status` answers with the
-# contract's keys and means what it says; and that jayos-denoise's verbs are
-# the engine's.
+# PipeWire on the configuration it wrote; that a name no device has -- a
+# quote, a backslash or a control character in it, or past 1024 characters --
+# is refused, and never reaches a configuration; that a denoise preset 1.x
+# left in EasyEffects is bypassed and never deleted; that `status` answers
+# with the contract's keys and means what it says; and that jayos-denoise's
+# verbs are the engine's.
 #
 # WHAT IT DOES NOT. Run PipeWire: tests/shell/test-host.sh does, where one is
 # installed. Every stand-in here is its tool's interface as read.
@@ -340,6 +342,45 @@ touch "$ST/pwcli-fail"
 engine denoise strength gentle
 check "a live set that fails restarts the host instead" 1 "$(calls 'systemctl --user restart')"
 says "and says it did" "(the host was restarted)" "$OUT"
+
+# ── names that are no device's ───────────────────────────────────────────────
+#
+# A node.name goes into the host's configuration between double quotes, and
+# any client of the session may make a node of any name the default. One that
+# closed the quote went on as the host's own configuration: context.exec is a
+# program `pipewire -c` runs.
+echo
+echo "names that are no device's"
+EXEC='x" } ] context.exec = [ { path = "/bin/touch" args = "pwned" } ] #'
+meta_name() { jq -nc --arg n "$2" '{name: $n}' > "$ST/meta.$1"; }
+NAMES=("$EXEC" 'alsa_input.usb-Mic\' $'alsa_input.usb-Mic\ninput=x' "$(printf 'm%.0s' {1..1025})")
+WHY=("a double quote in it" "a backslash in it" "a newline in it" "1025 characters")
+for i in "${!NAMES[@]}"; do
+    fresh
+    engine denoise input "${NAMES[$i]}"
+    check "input refuses a name with ${WHY[$i]}, writing nothing" \
+        "1|absent" "$RC|$([[ -f "$STATE" ]] && echo written || echo absent)"
+done
+engine denoise input "$(printf 'm%.0s' {1..1024})"
+check "and takes one of 1024" 0 "$RC"
+
+fresh
+meta_name default.configured.audio.source "$EXEC"
+printf '{ "name": "alsa_input.pci-Internal" }' > "$ST/meta.default.audio.source"
+engine denoise on
+check "on passes over a default that is no device's for the one WirePlumber chose" \
+    "0|input=alsa_input.pci-Internal" "$RC|$(grep '^input=' "$STATE")"
+engine denoise config balanced
+says_not "and nothing of it reaches the configuration" "context.exec" "$OUT"
+
+fresh
+mkdir -p "${STATE%/*}"
+for name in "$EXEC" 'alsa_input.usb-Mic\'; do
+    printf 'input=%s\n' "$name" > "$STATE"
+    engine denoise config balanced
+    check "a state file holding such a name: the configuration names no microphone" "0|0" \
+        "$RC|$(grep -c 'target.object\|context.exec' <<<"$OUT")"
+done
 
 # ── the host ─────────────────────────────────────────────────────────────────
 echo

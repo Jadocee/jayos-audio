@@ -83,6 +83,17 @@ configuration; `contract/config.<strength>.conf` holds each, byte for byte.
   `modules/lua-scripts/lib/linking-utils.lua` and `find-best-target` at
   WirePlumber 0.5.19, read). RUN on 0.4.17: with two stand-in microphones of
   priority 900 and 2000, the capture linked to the 900 one it was told.
+- **A name no device has.** That name is another program's text: PipeWire
+  takes any string as a `node.name`, and any client of the session may make
+  any value the default. Written between the configuration's double quotes,
+  a name that closed them went on as the host's own configuration, where
+  `context.exec` is a program the host runs. So a name with a double quote,
+  a backslash or a control character in it, or past 1024 characters, which
+  no device's has, is passed over by `on`, refused by `input`, and left out
+  of the configuration where a state file holds one; the channel sink's
+  device is held to the same. RUN against the stand-ins of
+  `tests/shell/test-engine.sh` and `tests/shell/test-channels.sh`; no
+  PipeWire has been handed such a name.
 - **The source applications record.** The playback side,
   `jayos_denoise_source`, `Audio/Source`, described "Microphone (noise
   suppressed)", is made the default input through
