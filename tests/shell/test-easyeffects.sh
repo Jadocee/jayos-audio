@@ -71,17 +71,30 @@ STUB
 chmod +x "$BIN/easyeffects" "$BIN/pgrep" "$BIN/pactl"
 cp "$BIN/pgrep" "$BIN/pactl" "$NOEE/"
 # The system's PATH, with every directory that holds socat or easyeffects
-# replaced by links to the rest of it.
-SYS="$WORK/sys"
-mkdir -p "$SYS"
+# replaced by links to the rest of it, in its place, and every other
+# directory itself, in its order. One directory of links to the first program
+# of each name on PATH had no second of any name: a program there that hands
+# on to the next of its name on PATH -- an rm that checks its operands first,
+# for one -- found none, and the equaliser's scratch file outlived a refused
+# build. And it linked every program on PATH where the directories holding
+# the two are all that need copies.
+SYS=""
+copies=0
 IFS=: read -ra DIRS <<<"$PATH"
 for d in "${DIRS[@]}"; do
     [[ -d "$d" ]] || continue
-    for f in "$d"/*; do
-        n=${f##*/}
-        [[ "$n" == socat || "$n" == easyeffects || -e "$SYS/$n" ]] && continue
-        [[ -x "$f" && ! -d "$f" ]] && ln -s "$f" "$SYS/$n"
-    done
+    if [[ -e "$d/socat" || -e "$d/easyeffects" ]]; then
+        copies=$((copies + 1))
+        links="$WORK/sys.$copies"
+        mkdir -p "$links"
+        for f in "$d"/*; do
+            n=${f##*/}
+            [[ "$n" == socat || "$n" == easyeffects ]] && continue
+            [[ -x "$f" && ! -d "$f" ]] && ln -s "$f" "$links/$n"
+        done
+        d=$links
+    fi
+    SYS+="${SYS:+:}$d"
 done
 
 HOME_DIR="$WORK/home"
