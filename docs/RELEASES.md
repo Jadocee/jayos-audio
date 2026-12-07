@@ -100,7 +100,10 @@ and `gh release create` published the release.
 RUN, on GitHub's runners, the workflow for `v2.1.0` on 2026-12-04: its
 check exited 2, since `tests/shell/test-measure.sh` found no numpy and
 examined nothing, so no release was published. RUN here: that suite
-passes under numpy 1.26.4, the version Ubuntu 24.04 carries.
+passes under numpy 1.26.4, the version Ubuntu 24.04 carries. A workflow
+runs from the file at its tag, and `v2.1.0`'s is not run again: `2.2.0`
+follows it, with numpy in the check, the hosts' sandboxing and the fixes
+made since.
 
 Read, not run: the step that installs mold before the check, added on
 2026-12-03; `python3-numpy` in it, and the two jobs the workflow has been

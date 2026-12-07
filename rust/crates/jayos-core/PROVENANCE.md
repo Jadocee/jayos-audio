@@ -27,7 +27,7 @@ leaves out `now_unix`, which neither program calls. Its header says so.
 | `src/pw_route.rs` | `1bdf159258162acd0985e16c6aeeff0091154b636ade246cf9308283ef9282bd` |
 
 `Cargo.toml` takes its version, edition, rust-version and licence from the
-workspace, so the same bytes say 2.1.0 here, the package's version, and 1.0.0
+workspace, so the same bytes say 2.2.0 here, the package's version, and 1.0.0
 in JayOS.
 
 ## Why a copy, and not a dependency on JayOS
