@@ -8,7 +8,8 @@ disagree, the code is current: `packaging/steps.sh` holds every build flag,
 every proof and the file list; the `_commit=` line of `packaging/arch/PKGBUILD`
 is the pin, and `bash packaging/steps.sh pin` prints it;
 `packaging/patches/` holds what this package changes in the fork, each patch
-with its reason in its header; `strength_params()` in `src/jayos-audio`
+with its reason in its header, and `tests/shell/test-source-guards.sh` pins
+each by its sha256; `strength_params()` in `src/jayos-audio`
 holds the numbers behind each strength, and `tests/shell/test-engine.sh`
 fails unless the table under *Strength* states them.
 
@@ -22,8 +23,9 @@ the popup is 1.x's, and is history; the italic notes mark the places that
 matter most.
 
 This preface is current on 2026-10-04, *Dropouts, and the headroom that
-stops them*, after it, on 2026-10-17, and *The worker thread, ended with its
-instance*, after that, on 2026-11-07. Everything after those two MOVED HERE from
+stops them*, after it, on 2026-10-17, *The worker thread, ended with its
+instance*, after that, on 2026-11-07, and *Advisories in the lock*, after
+that, on 2026-12-06. Everything after those three MOVED HERE from
 jayos when the engine and the plugin did, verbatim, from `docs/AUDIO.md` at
 jayos commit `bf53d6a`: that file's lines 347-864, less what is marked
 `[...]` -- lines 596-641, 663-742, 782, 800-804, and 836 through the first
@@ -269,6 +271,112 @@ The 27 MB is the allocator keeping what the models used, not a sixth of the
 leak: it did not grow from the first cleanup to the fifth. A live instance
 still costs about 3% of a core polling, bypassed or not; that is the fork's
 design, and not this patch's to change.
+
+## Advisories in the lock
+
+`packaging/patches/0003-cargo-lock-move-advised-crates-to-fixed-releases.patch`,
+on top of the other two, and the only patch that changes the fork's
+`Cargo.lock`. `cargo audit` over the lock at the pin reports RustSec
+advisories against crates the plugin builds. The fork has no release after
+v1.0.2 that moves them, and is not this repository's to release, so the
+patch moves each advised crate whose fix the lock can take on its own to the
+smallest release its advisory names as patched, made with
+`cargo update -p <crate>@<old> --precise <new>` in a copy of the pin:
+
+| crate | at the pin | moved to | advisory | how the plugin reaches it |
+|---|---|---|---|---|
+| `crossbeam-channel` | 0.5.12 | 0.5.15 | RUSTSEC-2025-0024: a double free when a channel is dropped | `libDF`'s `logging` module, which its `tract` feature turns on. The plugin's own worker channels are the standard library's `sync_channel`, and the built `.so` holds no `crossbeam_channel` symbol (RUN, `nm -C`): compiled, and not linked |
+| `bytes` | 1.6.0 | 1.11.1 | RUSTSEC-2026-0007: an integer overflow in `BytesMut::reserve` | `tract-onnx` and `prost`, which read the model's ONNX graphs |
+| `tar` | 0.4.40 | 0.4.45 | RUSTSEC-2026-0067: `unpack_in` can chmod a directory through a symlink; RUSTSEC-2026-0068: a PAX size header is ignored where the header's own size is not zero | `libDF`, which reads the model's tarball out of the `.so` (`libDF/src/tract.rs`), and `tract-nnef` |
+| `anyhow` | 1.0.82 | 1.0.103 | RUSTSEC-2026-0190, unsound: `Error::downcast_mut` | `libDF` and tract, for their errors |
+| `memmap2` | 0.9.4 | 0.9.11 | RUSTSEC-2026-0186, unsound: an unchecked pointer offset | `tract-onnx` |
+| `rand` | 0.8.5 | 0.8.6 | RUSTSEC-2026-0097, unsound with a custom logger | `uuid`, which names each instance, and `tract-onnx-opl` |
+
+Each release is one every requirement on its crate already allows, so no
+manifest changes, and `steps.sh fetch`'s `--locked` and the `--frozen` after
+it take the lock as it is. Nothing else in it changes. `memmap2` is there at
+0.8.0 as well, so the five entries that depend on 0.9.4 name it by its
+version, and name 0.9.11 now. `anyhow` 1.0.103 no longer depends on
+`backtrace`, and the plugin builds five packages fewer for it: 97 where it
+built 102 (`THIRD_PARTY.md`). cargo also moved `libloading`'s
+`windows-targets`, a Windows-only dependency, from 0.52.5 to 0.48.5, both of
+which its requirement allows; that line was put back, and `cargo metadata
+--locked` reads the result without changing it.
+
+**Why a patch to the lock, when the guards refuse one.**
+`tests/shell/test-source-guards.sh` lets a patch change the plugin's code and
+tests and nothing else, and the lock least of all: `--locked` and `--frozen`
+build whatever the lock names, so a patch that moved a crate to a release
+nobody read would put that release inside the `.so` with every proof `check`
+makes still passing. That is the supply chain the pin and the lock protect,
+and the exception is this one patch, held three ways:
+
+* **Its bytes.** The suite pins it by its sha256, as it pins every patch
+  here, so an edit to it fails until a reviewer pins the edit.
+* **What it was reviewed to do.** The suite holds a table of the six moves,
+  `LOCK_MOVES`, and reads the patch's hunks against it: each crate moved
+  once, from the version named to the release named, on crates.io, its
+  checksum with it, and every other line changed either inside a moved
+  crate's own entry or a reference to one by version, re-pointed from the
+  old version to the new. A name, a source or a `[[package]]` line changed
+  anywhere, or a version or a checksum outside those entries, is refused, so
+  no crate is added, dropped, re-sourced or moved that the table does not
+  name -- even by a patch whose hash has been pinned again.
+* **The advisories.** Where `cargo-audit`, an advisory database and `jq` are
+  installed, the suite writes the entries the patch replaces and the entries
+  it writes out as two locks of their own and audits both, offline: every
+  advisory the table names has to be reported against the first and none
+  against the second. Without the three, that reading is a counted skip.
+
+cargo checks every crate it downloads against the checksum the lock names,
+and a crates.io release never changes, so a wrong checksum fails the fetch
+rather than admitting another crate. Any other change to the lock, by this
+patch or another, is refused as before; and the patch going missing fails
+the suite too, since the advisories it fixes would be back with nothing
+saying so.
+
+**What is left.** Over the patched lock, `cargo audit` still reports these
+against packages the plugin builds:
+
+| crate | advisory | why it is left |
+|---|---|---|
+| `tract-nnef` 0.21.15 | RUSTSEC-2026-0217: an integer overflow in the NNEF tensor reader, an out-of-bounds read as a model loads | 0.21.16 fixes it and needs `tract-core` 0.21.16, so cargo moves `tract-core`, `tract-data` and `tract-linalg` with it, to 0.21.20: three crates no advisory is against, which is more than the move of one advised crate. The function the advisory names, `tract_nnef::tensors::read_tensor`, reads NNEF tensor files; the plugin builds its model from the ONNX graphs in the tarball inside the `.so`, through `tract_onnx::onnx().model_for_read` (`libDF/src/tract.rs`). READ, not run |
+| `time` 0.3.36 | RUSTSEC-2026-0009: stack exhaustion in its parsing | Built for `tract-linalg`'s build script alone, beside `liquid`, so nothing of it is in the `.so`. 0.3.47 fixes it, and every `tract-linalg` that `tract-core` 0.21.15 can take, 0.21.15 to the last 0.21, requires a `time` below 0.3.42. tract 0.22 and later would take it, and `libDF`'s `^0.21.15` takes no tract outside 0.21 |
+| `adler` 1.0.2, `anymap2` 0.13.0, `humantime` 2.1.0, `paste` 1.0.14 | Unmaintained: RUSTSEC-2025-0056, RUSTSEC-2026-0319, RUSTSEC-2026-0542 and RUSTSEC-2024-0436 | A warning that nobody maintains the crate, not a flaw found in it. No release fixes it, and replacing a crate is a change to a manifest, which no patch here makes |
+
+Everything else it reports is in packages the plugin does not build: the
+fork's demo, `df-demo` (`memmap2` 0.8.0, whose fix is in the 0.9 series,
+which `fontdb` 0.15's `^0.8` does not take; `quick-xml`, `lru`, `rustix`
+1.1.4, `tokio`, `ringbuf`, `rustybuzz` and `ttf-parser`); its Python
+bindings (`pyo3`, `crossbeam-epoch` and `proc-macro-error`); and the
+plugin's D-Bus feature, which `--no-default-features` leaves off
+(`event-listener` 5.3.0, `zbus_names`, `zvariant`, `zvariant_derive`,
+`derivative`, `instant` and `pin-utils`). Over the whole lock it reports 8
+vulnerabilities and 21 warnings, where at the pin it reported 12 and 24.
+
+RUN on 2026-12-06, in a sandbox with no sound server, under rustc 1.100.1
+and mold 2.30.0, with cargo-audit 0.23.0 and the advisory database at its
+commit of 2026-12-05, 1,617 advisories. A clone of the pin went through
+`steps.sh checkout`, `fetch`, `build` and `check` as makepkg would take it,
+the three patches applied: `fetch` took the patched lock under `--locked` in
+15 s, `build` passed in 3 min 53 s, and `check` in 2 min 25 s, its model
+proofs and the patches' proof among it, with the fork's tests -- the two
+0001 adds, the three in `ladspa/tests/no_rt_blocking.rs` and 0002's
+`ladspa/tests/worker_exits.rs`. `tests/shell/test-host.sh` then ran that
+plugin in a filter-chain under PipeWire 1.0.5 and WirePlumber 0.4.17 and
+passed its 11 cases, white noise 47.5 dB quieter. Mutated twelve ways, the
+guard failed on each: another crate changed, as `libloading`'s
+`windows-targets` was in cargo's own output, and as `crossbeam-utils` moved
+beside `crossbeam-channel`; a release the table does not name, in the patch
+(`crossbeam-channel` 0.5.16) and in the table (`rand` 0.8.7); the pinned
+hash wrong by a digit, and the patch's header changed by one character,
+which only the hash refused; `bytes` left at 1.6.0; `crossbeam-channel`
+moved to 0.5.14 in the table and the patch alike, which only the audit
+refused, RUSTSEC-2025-0024 being against 0.5.14 still; a moved crate
+re-sourced to a git repository; the lock patch reaching into `ladspa/`; a
+second patch to the lock; and the lock patch under another name. Each
+mutation that changed what the patch does failed with its hash pinned again
+as well, so the rules that read its hunks refuse it on their own.
 
 ## Noise suppression on the microphone
 

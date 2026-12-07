@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The contract: what a desktop that drives jayos-denoise may rely on.
+# The contract: what a desktop that drives jayos-audio may rely on.
 #
 #   tools/contract.sh            compare contract/ with what the code produces
 #   tools/contract.sh --write    rewrite contract/ from the code
@@ -30,7 +30,7 @@ OUT="$ROOT/contract"
 
 command -v jq >/dev/null 2>&1 || { echo "contract not exercised: jq is not installed" >&2; exit 2; }
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/denoise-contract.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/jayos-audio-contract.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
 header() { # header <what> <made from>
@@ -38,40 +38,6 @@ header() { # header <what> <made from>
 }
 
 die() { echo "contract.sh: $*" >&2; exit 1; }
-
-# This PATH with easyeffects subtracted: each directory that holds one is
-# replaced by a directory of links to everything in it but that.
-#
-# NOT by dropping the directory. That was the first version, and on the
-# machine this is for it is /usr/bin -- which also holds bash and jq, and
-# /bin is the same directory -- so the PATH came out empty, `env` could not
-# find the bash in the engine's #! line, and `status` failed: tools/check.sh
-# reported the contract broken on every Arch machine with EasyEffects
-# installed, and passed where it was not. RUN, by overlaying a fake
-# easyeffects onto /usr/bin in a private mount namespace (exit 1, "env:
-# 'bash': No such file or directory");
-# tests/shell/test-contract.sh holds the case. Subtracting from the whole
-# directory, rather than listing what the engine needs, is jayos's
-# tools/lib/absent.sh technique and its reason: a list of tools to keep
-# would be right until the engine called something new.
-path_without_easyeffects() {
-    local out="" d farm n=0
-    local -a dirs
-    IFS=: read -ra dirs <<<"$PATH"
-    for d in "${dirs[@]}"; do
-        [[ -n "$d" && -d "$d" ]] || continue
-        if [[ -x "$d/easyeffects" ]]; then
-            n=$((n + 1))
-            farm="$WORK/path-without-easyeffects/$n"
-            # One ln for the whole directory, which is not empty: it holds
-            # easyeffects.
-            mkdir -p "$farm" && ln -s "$d"/* "$farm/" && rm -f "$farm/easyeffects" || return 1
-            d=$farm
-        fi
-        out+="${out:+:}$d"
-    done
-    printf '%s' "$out"
-}
 
 generate() { # generate <dir>
     local dir=$1 s names keys dirs mark

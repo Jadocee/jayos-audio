@@ -1,0 +1,173 @@
+From e1ff9101cce7dcdf8765b0010a55c9f3d3bfcabf Mon Sep 17 00:00:00 2001
+From: jayos-audio <jayos-audio@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 18:01:45 +0000
+Subject: [PATCH] Cargo.lock: move six advised crates to the releases that fix
+ them
+
+cargo audit over this lock, at the v1.0.2 tag, finds RustSec advisories
+against six crates the LADSPA plugin builds whose fix is a release the
+lock can take without changing anything else. Each moves to the smallest
+release its advisory names as patched, with
+`cargo update -p <crate>@<old> --precise <new>`:
+
+  crossbeam-channel 0.5.12 to 0.5.15, RUSTSEC-2025-0024: a double free
+    when a channel is dropped.
+  bytes 1.6.0 to 1.11.1, RUSTSEC-2026-0007: an integer overflow in
+    BytesMut::reserve.
+  tar 0.4.40 to 0.4.45, RUSTSEC-2026-0067 and RUSTSEC-2026-0068:
+    unpack_in can chmod a directory through a symlink, and a PAX size
+    header is ignored where the header's own size is not zero.
+  anyhow 1.0.82 to 1.0.103, RUSTSEC-2026-0190: Error::downcast_mut is
+    unsound.
+  memmap2 0.9.4 to 0.9.11, RUSTSEC-2026-0186: an unchecked pointer
+    offset.
+  rand 0.8.5 to 0.8.6, RUSTSEC-2026-0097: unsound with a custom logger.
+
+memmap2 is in the lock at two versions, so the five entries that depend
+on 0.9.4 name it by its version, and name 0.9.11 now. anyhow 1.0.103 no
+longer depends on backtrace, so its entry loses that dependency, and the
+plugin no longer builds backtrace, addr2line, gimli, object or
+rustc-demangle. cargo also moved libloading's windows-targets, a
+Windows-only dependency, from 0.52.5 to 0.48.5, both of which its
+requirement allows; that line is put back, and `cargo metadata --locked`
+reads the result without changing it.
+
+Two of the vulnerabilities it reports against crates the plugin builds
+are left, since no release the lock can take alone fixes them.
+tract-nnef 0.21.15 (RUSTSEC-2026-0217) needs 0.21.16, which needs
+tract-core 0.21.16, so cargo moves tract-core, tract-data and
+tract-linalg with it. time 0.3.36 (RUSTSEC-2026-0009), which only
+tract-linalg's build script links, needs 0.3.47, and every tract-linalg
+that tract-core 0.21.15 can take, 0.21.15 to the last 0.21, requires a
+time below 0.3.42.
+---
+ Cargo.lock | 37 +++++++++++++++++--------------------
+ 1 file changed, 17 insertions(+), 20 deletions(-)
+
+diff --git a/Cargo.lock b/Cargo.lock
+index 627c31c..cfa3c43 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -197,12 +197,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "anyhow"
+-version = "1.0.82"
++version = "1.0.103"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f538837af36e6f6a9be0faa67f9a314f8119e4e4b5867c6ab40ed60360142519"
+-dependencies = [
+- "backtrace",
+-]
++checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
+ 
+ [[package]]
+ name = "anymap2"
+@@ -596,9 +593,9 @@ checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+ 
+ [[package]]
+ name = "bytes"
+-version = "1.6.0"
++version = "1.11.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "514de17de45fdb8dc022b1a7975556c53c86f9f0aa5f534b98977b171857c2c9"
++checksum = "1e748733b7cbc798e1434b6ac524f0c1ff2ab456fe201501e6497c8417a4fc33"
+ 
+ [[package]]
+ name = "calloop"
+@@ -995,9 +992,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "crossbeam-channel"
+-version = "0.5.12"
++version = "0.5.15"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ab3db02a9c5b5121e1e42fbdb1aeb65f5e02624cc58c43f2884c6ccac0b82f95"
++checksum = "82b8f8f868b36967f9606790d1903570de9ceaf870a7bf9fbbd3016d636a2cb2"
+ dependencies = [
+  "crossbeam-utils",
+ ]
+@@ -2697,9 +2694,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "memmap2"
+-version = "0.9.4"
++version = "0.9.11"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "fe751422e4a8caa417e13c3ea66452215d7d63e19e604f4980461212f3ae1322"
++checksum = "d1219ed1b7f229ee7104d281dd01d6802fe28bb6e95d292942c4daacdeb798c0"
+ dependencies = [
+  "libc",
+ ]
+@@ -3719,9 +3716,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "rand"
+-version = "0.8.5"
++version = "0.8.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "34af8d1a0e25924bc5b7c43c079c942339d8f0a8b57c39049bef581b46327404"
++checksum = "5ca0ecfa931c29007047d1bc58e623ab12e5590e8c7cc53200d5202b69266d8a"
+ dependencies = [
+  "libc",
+  "rand_chacha",
+@@ -4134,7 +4131,7 @@ checksum = "70b31447ca297092c5a9916fc3b955203157b37c19ca8edde4f52e9843e602c7"
+ dependencies = [
+  "ab_glyph",
+  "log",
+- "memmap2 0.9.4",
++ "memmap2 0.9.11",
+  "smithay-client-toolkit",
+  "tiny-skia",
+ ]
+@@ -4278,7 +4275,7 @@ dependencies = [
+  "cursor-icon",
+  "libc",
+  "log",
+- "memmap2 0.9.4",
++ "memmap2 0.9.11",
+  "rustix 0.38.34",
+  "thiserror",
+  "wayland-backend",
+@@ -4332,7 +4329,7 @@ dependencies = [
+  "drm",
+  "fastrand 2.1.0",
+  "js-sys",
+- "memmap2 0.9.4",
++ "memmap2 0.9.11",
+  "ndk 0.9.0",
+  "objc2 0.6.4",
+  "objc2-core-foundation",
+@@ -4456,9 +4453,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "tar"
+-version = "0.4.40"
++version = "0.4.45"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b16afcea1f22891c49a00c751c7b63b2233284064f11a200fc624137c51e2ddb"
++checksum = "22692a6476a21fa75fdfc11d452fda482af402c008cdbaf3476414e122040973"
+ dependencies = [
+  "filetime",
+  "libc",
+@@ -4801,7 +4798,7 @@ dependencies = [
+  "bytes",
+  "derive-new",
+  "log",
+- "memmap2 0.9.4",
++ "memmap2 0.9.11",
+  "num-integer",
+  "prost",
+  "smallvec",
+@@ -5685,7 +5682,7 @@ dependencies = [
+  "js-sys",
+  "libc",
+  "log",
+- "memmap2 0.9.4",
++ "memmap2 0.9.11",
+  "ndk 0.8.0",
+  "ndk-sys 0.5.0+25.2.9519653",
+  "objc2 0.4.1",
+-- 
+2.43.0
+

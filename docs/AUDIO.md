@@ -83,6 +83,25 @@ configuration; `contract/config.<strength>.conf` holds each, byte for byte.
   `modules/lua-scripts/lib/linking-utils.lua` and `find-best-target` at
   WirePlumber 0.5.19, read). RUN on 0.4.17: with two stand-in microphones of
   priority 900 and 2000, the capture linked to the 900 one it was told.
+- **A name no device has.** That name is another program's text: PipeWire
+  takes any string as a `node.name`, and any client of the session may make
+  any value the default. Written between the configuration's double quotes,
+  a name that closed them went on as the host's own configuration, where
+  `context.exec` is a program the host runs. So a name with a double quote,
+  a backslash or a control character in it, or past 1024 characters, which
+  no device's has, is passed over by `on`, refused by `input`, and left out
+  of the configuration where a state file holds one; the channel sink's
+  device is held to the same. RUN against the stand-ins of
+  `tests/shell/test-engine.sh` and `tests/shell/test-channels.sh`; no
+  PipeWire has been handed such a name.
+- **What `pipewire -c` reads.** Each host's configuration is written under
+  a name `mktemp` made, then renamed over its own, so whatever stands at
+  that name -- a link among them -- is replaced rather than written
+  through. The run directory is made 0700, and one that is a symbolic link
+  or another user's is refused. The state files and the floor's stamp are
+  written the same way. RUN against the stand-ins of
+  `tests/shell/test-engine.sh`, `tests/shell/test-channels.sh` and
+  `tests/shell/test-floor.sh`.
 - **The source applications record.** The playback side,
   `jayos_denoise_source`, `Audio/Source`, described "Microphone (noise
   suppressed)", is made the default input through
@@ -154,6 +173,27 @@ time.
 
 None of this has run under rtkit: the containers it was written in have none.
 `tests/shell/test-engine.sh` runs `realtime` against a stand-in `/proc`.
+
+**The units' sandboxing.** Both hosts' units run them under four of the six
+directives PipeWire's own `filter-chain.service` runs `pipewire -c` under
+(`src/daemon/systemd/user/` at PipeWire's `b3afa63`, read):
+`NoNewPrivileges`, `LockPersonality`, `RestrictNamespaces` and
+`SystemCallArchitectures=native`. None of them touches real time, which
+rtkit grants from outside, over D-Bus. Not taken: upstream's other two,
+`MemoryDenyWriteExecute` and `SystemCallFilter`, which no host here has run
+under; `RestrictRealtime`, which refuses the real time a host is for;
+`ProtectHome`, which would stop the channel host's watcher recording its
+device; and the directives a user unit is given only in a user namespace of
+its own. Each unit's comment gives its reasons, and
+`tests/shell/test-source-guards.sh` holds them, reading each unit through
+`systemd-analyze security --offline` where it is installed. RUN on
+2026-12-06, in a container with PipeWire 1.0.5 and WirePlumber 0.4.17 and
+no systemd to start a unit: `tests/shell/test-host.sh`'s box with the plugin
+built from the pin and both patches, and `tests/shell/test-channels.sh`'s,
+each with its host started under no_new_privs and seccomp filters shaped as
+systemd applies the other three -- `NoNewPrivs` 1 and `Seccomp` 2 in the
+host's own status -- passed every case, the white noise 46.5 dB quieter.
+Read, not run: systemd applying them, and rtkit answering a host under them.
 
 ## The microphone stuttering in calls
 

@@ -35,7 +35,7 @@ SKIPPED=()
 PARTIAL=()
 
 # Each step's output, kept for the skip count below while it streams.
-LOG=$(mktemp "${TMPDIR:-/tmp}/denoise-check.XXXXXX") || {
+LOG=$(mktemp "${TMPDIR:-/tmp}/jayos-audio-check.XXXXXX") || {
     echo "could not make a scratch file; nothing was examined"
     exit 2
 }
