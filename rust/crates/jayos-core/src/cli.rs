@@ -40,7 +40,7 @@
 //!
 //! WHAT STATUS A REFUSAL IS: 2, EVERYWHERE
 //!
-//! Refusing had two statuses for one policy. The six helpers below reached it
+//! Refusing had two statuses for one policy. The helpers below reached it
 //! through `emit::unknown_flag`, which returned `ExitCode::FAILURE` -- 1 --
 //! while the helpers that hand-roll a parser answered 2 for the identical
 //! mistake: `jayos-controllers --alll`, `jayos-steam-downloads --alll`,
@@ -87,15 +87,11 @@
 //!   jayos-wallpaper-search ddg_search.sh is the only caller, and its unknown-verb
 //!                       arm already prints an envelope on this program's
 //!                       otherwise tab-separated stdout for exactly this reason.
-//!   jayos-localsend        `send --pin` and `--checksum` are what authenticates a
-//!                       transfer and what proves it arrived intact, and
-//!                       `daemon --interval` is a broadcast rate. It reaches
-//!                       this policy through its own parser rather than
-//!                       through `reject_unknown` -- see the hand-rolled list
-//!                       below -- and no Process passes it a flag:
-//!                       IslandService.qml and autostart.lua both start
-//!                       `daemon` bare, and localsend-setup.sh only asks
-//!                       `port-free`.
+//!
+//! jayos-localsend stood in that list, reaching the policy through a parser of
+//! its own, since `send --pin` and `--checksum` are what authenticate a
+//! transfer and prove it arrived intact; it is the jayos-localsend package's
+//! now, and carries a copy of this file.
 //!
 //! Saying so and carrying on (`note_unknown`). A `Process` block passes these
 //! as literals, and each only narrows or widens a read-only answer, so ignoring
@@ -123,23 +119,18 @@
 //! jayos-keymapp-layers stood in the first list above; both are the
 //! jayos-moonlander package's now, and carry a copy of this file.
 //!
-//! And the five that hand-roll a parser because `Args` cannot express what
+//! And the four that hand-roll a parser because `Args` cannot express what
 //! their callers send -- `jayos-controllers`, `jayos-steam-downloads`,
-//! `jayos-focus-stats`, `jayos-localsend` and `jayos-obsidian-search`. Each says beside
-//! its parser why it is not `Args`, and the first four reject what they do not
-//! recognise.
-//!
-//! `jayos-localsend` was the one this table missed. Hand-rolling is what put it
-//! out of reach of `reject_unknown`, and being out of reach is what kept it off
-//! the list -- so `send`'s catch-all went on pushing an unrecognised `--name`
-//! onto the POSITIONAL list, where it became the peer or a filename. It now
-//! asks the same question through its own `check_options`, which also covers
-//! the case `Args` cannot even represent: a value handed to a switch,
-//! `--checksum=yes`, whose NAME is known and which was therefore waved through
-//! into the file list.
+//! `jayos-focus-stats` and `jayos-obsidian-search`. Each says beside its parser
+//! why it is not `Args`, and the first three reject what they do not
+//! recognise. jayos-localsend was a fifth, and the one this table missed:
+//! hand-rolling put it out of reach of `reject_unknown`, so `send`'s catch-all
+//! pushed an unrecognised `--name` onto the positional list, where it became
+//! the peer or a filename, until a `check_options` of its own asked the same
+//! question. It moved to its package with that parser.
 //!
 //! `jayos-obsidian-search` does NOT, and it is named here rather than left to
-//! read as one of a rejecting four, because this table is where someone looks
+//! read as one of a rejecting three, because this table is where someone looks
 //! to find out whether a typo there is caught. It is not: everything after the
 //! program name is the query a person typed after `/o` in the launcher, so a
 //! leading `--` has to survive into the search text. `--vaultt` is therefore

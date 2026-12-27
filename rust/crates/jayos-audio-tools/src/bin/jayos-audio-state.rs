@@ -821,8 +821,18 @@ fn behind(name: &str, side: Side, dump: &Value, records: &Records) -> Option<Str
 
 // ── asking the sound server ──────────────────────────────────────────────────
 
+/// The most of a child's stdout that is read. A pw-dump of the whole graph
+/// grows with every object in it, and every object is one any client of the
+/// session may make, with whatever properties it likes, so how much there is
+/// to read is not this program's to say. Uncapped, a client that made enough
+/// of them had every poll read, hold and parse all of it. Past the cap the
+/// answer is no answer, as a stall's is, and the child is killed rather than
+/// left writing.
+const OUTPUT_CAP: u64 = 32 * 1024 * 1024;
+
 /// Run a command and return its stdout, or `None` if it could not be started,
-/// exited non-zero, or did not finish in time.
+/// exited non-zero, did not finish in time, or printed more than
+/// [`OUTPUT_CAP`].
 ///
 /// Every failure folds into `None`, which is where the Python's bare `except:
 /// return "[]"` sent them: a missing pactl, a non-zero exit and a stalled
@@ -832,6 +842,12 @@ fn behind(name: &str, side: Side, dump: &Value, records: &Records) -> Option<Str
 /// more: a child it starts outlives a caller that is SIGKILLed mid-call, and
 /// this caller is SIGKILLed on every popup close -- see the pre_exec below.
 fn run(program: &str, args: &[&str], limit: Duration) -> Option<String> {
+    run_capped(program, args, limit, OUTPUT_CAP)
+}
+
+/// [`run`], with the cap on what is read as a parameter, which the tests make
+/// small.
+fn run_capped(program: &str, args: &[&str], limit: Duration, cap: u64) -> Option<String> {
     // A spent budget starts nothing. Spawning a pactl only to kill it
     // microseconds later would hand one more client to a daemon that has
     // already stopped answering, once per remaining call, every poll. Nothing
@@ -898,7 +914,7 @@ fn run(program: &str, args: &[&str], limit: Duration) -> Option<String> {
 
     let mut child = command.spawn().ok()?;
 
-    let Some(mut pipe) = child.stdout.take() else {
+    let Some(pipe) = child.stdout.take() else {
         let _ = child.kill();
         let _ = child.wait();
         return None;
@@ -919,16 +935,25 @@ fn run(program: &str, args: &[&str], limit: Duration) -> Option<String> {
     // holds` guards that. Reading to EOF and THEN waiting, on one thread, does
     // not deadlock -- it is what `Command::output` does -- it only outlasts the
     // deadline.
+    //
+    // To the cap and one byte past it, so that a child that printed more than
+    // the cap is told apart from one that printed exactly that much. The read
+    // end closes with the thread, so a child still writing is not read on.
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let mut buf = Vec::new();
-        let _ = pipe.read_to_end(&mut buf);
+        let _ = pipe.take(cap.saturating_add(1)).read_to_end(&mut buf);
         let _ = tx.send(buf);
     });
 
     let deadline = Instant::now() + limit;
 
     let stdout = match rx.recv_timeout(limit) {
+        Ok(buf) if buf.len() as u64 > cap => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
         // Lossy: a device description is whatever the vendor put in the USB
         // descriptor, and a byte sequence that is not UTF-8 should cost that
         // one name a replacement character rather than cost the popup its list.
@@ -3206,5 +3231,18 @@ id 52, type PipeWire:Interface:Node
     fn run_survives_more_output_than_a_pipe_buffer_holds() {
         let got = run("sh", &["-c", "yes abcdefgh | head -c 200000"], BUDGET);
         assert_eq!(got.map(|s| s.len()), Some(200000));
+    }
+
+    // Guards the CAP: exactly the cap is an answer, a byte more is none, and
+    // a child that never stops printing is let go once the cap is read, not
+    // read until the budget runs out.
+    #[test]
+    fn run_reads_no_more_than_the_cap() {
+        let at = run_capped("sh", &["-c", "head -c 4096 /dev/zero"], BUDGET, 4096);
+        assert_eq!(at.map(|s| s.len()), Some(4096));
+        assert_eq!(run_capped("sh", &["-c", "head -c 4097 /dev/zero"], BUDGET, 4096), None);
+        let started = Instant::now();
+        assert_eq!(run_capped("yes", &[], BUDGET, 4096), None);
+        assert!(started.elapsed() < BUDGET / 2, "took {:?}", started.elapsed());
     }
 }

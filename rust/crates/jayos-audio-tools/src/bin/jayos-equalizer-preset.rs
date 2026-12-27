@@ -322,7 +322,7 @@ fn frequency_of(index: usize) -> u32 {
 /// eleventh slider that does not exist. In the jq that bound was `($i / 3) < 10`
 /// over jq's floating-point division, which is the same test.
 fn gain_of(index: usize, gains: &[f64; SLIDERS]) -> f64 {
-    if index % STRIDE == 0 && index / STRIDE < SLIDERS {
+    if index.is_multiple_of(STRIDE) && index / STRIDE < SLIDERS {
         gains[index / STRIDE]
     } else {
         // A band no slider maps to stays flat.

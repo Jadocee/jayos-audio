@@ -405,13 +405,15 @@ else
     bad "could not build a PATH without jq that still has bash; the no-jq cases examined nothing"
 fi
 
-# EASYEFFECTS INSTALLED BESIDE BASH AND JQ. status-keys.txt is made by
-# running `status` with easyeffects off PATH, and the first way of doing
-# that dropped every directory holding it -- /usr/bin, on the machine this
-# is for -- which took bash with it: exit 1 on every Arch machine with
-# EasyEffects installed, exit 0 everywhere else, this container included.
-# So the case puts a fake easyeffects INTO bash's directory, through an
-# overlay in a private mount namespace that nothing outside it sees.
+# EASYEFFECTS INSTALLED BESIDE BASH AND JQ. Until 2.0.0 status-keys.txt was
+# made by running `status` with easyeffects off PATH, and the first way of
+# doing that dropped every directory holding it -- /usr/bin, on the machine
+# this is for -- which took bash with it: exit 1 on every Arch machine with
+# EasyEffects installed, exit 0 everywhere else. `status` asks nothing of
+# EasyEffects since, and contract.sh runs everything with PATH as it is; the
+# case still holds that an easyeffects beside bash and jq changes nothing, by
+# putting a fake one INTO bash's directory, through an overlay in a private
+# mount namespace that nothing outside it sees.
 BINDIR=$(dirname "$(command -v bash)")
 mkdir -p "$WORK/ee"
 printf '#!/bin/sh\nexit 0\n' > "$WORK/ee/easyeffects"

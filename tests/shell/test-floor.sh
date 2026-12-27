@@ -12,13 +12,14 @@
 # against stand-ins for systemctl and pactl, says whether the running
 # pipewire-pulse has the floor and restarts one that predates it only on
 # `apply` and only where no stream is open -- never where pactl cannot answer
-# or systemd cannot be asked. And where PipeWire, WirePlumber and
-# pipewire-pulse are installed, it starts all three in a box of their own --
-# their own runtime and configuration directories, a private session bus, and
-# WirePlumber's device monitors off, so neither a sound card nor Bluetooth is
-# touched -- links a 10 ms recording to a stand-in microphone that drives its
-# graph, and reads the latency pipewire-pulse gave it and the graph's quantum,
-# with the drop-in and without.
+# or systemd cannot be asked -- and writes its stamp through no link. And
+# where PipeWire, WirePlumber and pipewire-pulse are installed, it starts all
+# three in a box of their own -- their own runtime and configuration
+# directories, a private session bus, and WirePlumber's device monitors off,
+# so neither a sound card nor Bluetooth is touched -- links a 10 ms recording
+# to a stand-in microphone that drives its graph, and reads the latency
+# pipewire-pulse gave it and the graph's quantum, with the drop-in and
+# without.
 #
 # Ported from JayOS's tools/test-pulse-latency.sh, where the drop-in and its
 # helper lived until jayos-audio 2.0.0. RUN there, and again here, in a
@@ -146,6 +147,32 @@ check "and the stamp holds the file's hash" "$(sha256sum < "$DROPIN" | cut -d' '
 OUT=$(floor apply)
 check "a second run: 'in effect'" "in effect" "$(first_word "$OUT")"
 check "with no second restart" "1" "$(restarts)"
+
+# The stamp is written under a name mktemp makes and renamed into place: a
+# link where a fixed scratch name once went, or at the stamp's own name, is
+# neither written through nor followed.
+reset active -1000
+mkdir -p "${STAMP%/*}"
+printf 'precious\n' > "$WORK/outside"
+ln -s "$WORK/outside" "$STAMP.tmp"
+floor status >/dev/null
+check "a link at the stamp's old scratch name is not written through" "precious" "$(cat "$WORK/outside")"
+check "and the stamp holds the file's hash, with nothing left beside it" \
+    "$(sha256sum < "$DROPIN" | cut -d' ' -f1)|0" \
+    "$(cut -d' ' -f1 "$STAMP" 2>/dev/null)|$(find "${STAMP%/*}" -name '.floor.stamp.*' | grep -c .)"
+reset active -1000
+mkdir -p "${STAMP%/*}"
+printf 'precious\n' > "$WORK/outside"
+ln -s "$WORK/outside" "$STAMP"
+floor status >/dev/null
+check "a link at the stamp's own name is replaced, not written through" "precious|file" \
+    "$(cat "$WORK/outside")|$([[ -f "$STAMP" && ! -L "$STAMP" ]] && echo file)"
+reset active -1000
+mkdir -p "${STAMP%/*}" "$WORK/elsewhere"
+ln -s "$WORK/elsewhere" "$STAMP"
+floor status >/dev/null
+check "and a link to a directory there is replaced too, not moved into" "0|file" \
+    "$(find "$WORK/elsewhere" -mindepth 1 | grep -c .)|$([[ -f "$STAMP" && ! -L "$STAMP" ]] && echo file)"
 
 reset active -1000
 floor apply >/dev/null

@@ -190,12 +190,39 @@ kv_set() { # kv_set <file> <key> <value>
     mkdir -p "$STATE_DIR" || return 1
     tmp=$(mktemp "$STATE_DIR/.${1##*/}.XXXXXX") || return 1
     { [[ -f "$1" ]] && grep -vE "^$2=" "$1"; printf '%s=%s\n' "$2" "$3"; } > "$tmp" \
-        && mv -f -- "$tmp" "$1" || { rm -f -- "$tmp"; return 1; }
+        && mv -fT -- "$tmp" "$1" || { rm -f -- "${tmp:?}"; return 1; }
 }
 state_get() { kv_get "$STATE_FILE" "$@"; }
 state_set() { kv_set "$STATE_FILE" "$@"; }
 ch_get() { kv_get "$CH_STATE_FILE" "$@"; }
 ch_set() { kv_set "$CH_STATE_FILE" "$@"; }
+
+# ── the hosts' configurations ────────────────────────────────────────────────
+#
+# Each host writes its configuration into $RUN_DIR and runs `pipewire -c` on
+# it, so what is written there is what a program runs by. The runtime
+# directory is this user's alone -- 0700 and theirs, as the XDG base
+# directory specification has it -- so nobody else can put anything at those
+# names; but a configuration is still written so that nothing at its name can
+# redirect the write. A run directory that is a symbolic link or another
+# user's is refused rather than written into, one made here is 0700, and the
+# file is written under a name mktemp made, then renamed over the
+# configuration's: that replaces whatever is at the name, a link among them,
+# where a redirection wrote through the link to its target. -T, so that a
+# link to a directory at the name is replaced too, not moved into.
+private_run_dir() {
+    mkdir -p -m 0700 -- "$RUN_DIR" 2>/dev/null || return 1
+    [[ -d "$RUN_DIR" && ! -L "$RUN_DIR" && -O "$RUN_DIR" ]]
+}
+write_config() { # write_config <name in $RUN_DIR>  (the text on stdin)
+    local tmp
+    tmp=$(mktemp "$RUN_DIR/.$1.XXXXXX") || return 1
+    if cat > "$tmp" && mv -fT -- "$tmp" "$RUN_DIR/$1"; then
+        return 0
+    fi
+    rm -f -- "${tmp:?}"
+    return 1
+}
 
 current_strength() {
     local s
@@ -276,7 +303,9 @@ PRE_GAIN_DB=12
 host_config() { # host_config <strength> <input node.name or ""> <plugin path>
     local strength=$1 input=$2 so=$3 target="" pre post
     strength_params "$strength" || return 1
-    [[ -n "$input" ]] && target=$(printf '\n        target.object = "%s"' "$input")
+    # A name node_name_ok refuses -- a state file from before it asked, or
+    # edited by hand -- is left out, and WirePlumber links the default.
+    node_name_ok "$input" && target=$(printf '\n        target.object = "%s"' "$input")
     pre=$(awk -v g="$PRE_GAIN_DB" 'BEGIN { printf "%.8f", 10 ^ (g / 20) }')
     post=$(awk -v g="$PRE_GAIN_DB" 'BEGIN { printf "%.8f", 10 ^ (-g / 20) }')
     cat <<EOF
@@ -381,9 +410,27 @@ set_default_source() { # set_default_source <node.name>
     pw-metadata -n default 0 default.configured.audio.source "{ \"name\": \"$1\" }" Spa:String:JSON >/dev/null 2>&1
 }
 
+# A name the engine may write between double quotes: into a host's
+# configuration as its target.object, which `pipewire -c` reads, and into the
+# default metadata's JSON. PipeWire takes any string as a node.name, and any
+# client of the session may set the default metadata to any value, so the
+# name of the default device is another program's text. One with a double
+# quote or a backslash in it ended the quoted string early in the
+# configuration, and what followed was read as the host's own configuration:
+# a context.exec there is a program the host runs. No device's name holds a
+# quote, a backslash or a control character, so such a name is no device's,
+# and neither is one past NODE_NAME_MAX characters, far longer than any
+# device's name, which bounds what the state files keep. Every name a
+# configuration or a metadata value is given passes through hardware_source
+# or output_device, which ask this first.
+NODE_NAME_MAX=1024
+node_name_ok() { # node_name_ok <node.name>
+    [[ -n "$1" && ${#1} -le $NODE_NAME_MAX && "$1" != *[\"\\]* && "$1" != *[[:cntrl:]]* ]]
+}
+
 # A source a person records from, not one a filter or EasyEffects made.
 hardware_source() { # hardware_source <node.name>
-    [[ -n "$1" && "$1" != "$SOURCE" && "$1" != easyeffects_source && "$1" != "$CAPTURE" ]]
+    node_name_ok "$1" && [[ "$1" != "$SOURCE" && "$1" != easyeffects_source && "$1" != "$CAPTURE" ]]
 }
 
 # The microphone to record: the configured default where it is hardware, then
@@ -552,11 +599,12 @@ denoise_input() { # denoise_input [node.name]
 }
 
 denoise_host() {
-    local so conf
+    local so conf text
     so=$(plugin_path) || die "the DeepFilterNet plugin is not installed"
-    mkdir -p "$RUN_DIR" || die "could not make $RUN_DIR"
+    private_run_dir || die "$RUN_DIR is a symbolic link or not this user's directory, so nothing is written there"
     conf="$RUN_DIR/denoise.conf"
-    host_config "$(current_strength)" "$(state_get input)" "$so" > "$conf" || die "could not write $conf"
+    text=$(host_config "$(current_strength)" "$(state_get input)" "$so") || die "could not write $conf"
+    write_config denoise.conf <<<"$text" || die "could not write $conf"
     exec pipewire -c "$conf"
 }
 
@@ -588,7 +636,7 @@ ch_active() { [[ "$(ch_mono)" == on || "$(ch_swap)" == on || "$(ch_balance)" != 
 # plays back into whatever is the default -- the sink, a loop -- and not a
 # monitor.
 output_device() { # output_device <node.name>
-    [[ -n "$1" && "$1" != "$CH_SINK" && "$1" != easyeffects_sink && "$1" != *.monitor ]]
+    node_name_ok "$1" && [[ "$1" != "$CH_SINK" && "$1" != easyeffects_sink && "$1" != *.monitor ]]
 }
 
 set_default_sink() { # set_default_sink <node.name>
@@ -637,7 +685,8 @@ channels_config() { # channels_config <mono> <swap> <balance> <output or "">
     local g target=""
     g=$(channel_gains "$1" "$2" "$3")
     read -r L1 L2 R1 R2 <<<"$g"
-    [[ -n "$4" ]] && target=$(printf '\n                target.object = "%s"' "$4")
+    # As host_config leaves a name out that node_name_ok refuses.
+    node_name_ok "$4" && target=$(printf '\n                target.object = "%s"' "$4")
     cat <<CONF
 # Generated by jayos-audio $(version_text) for mono $1, swap $2, balance $3; written
 # again at every start of $CH_UNIT, so an edit here does not last.
@@ -847,12 +896,13 @@ channels_output() { # channels_output [node.name]
 }
 
 channels_host() {
-    local conf
+    local conf text
     filter_chain_module || die "PipeWire's filter-chain module is not installed"
-    mkdir -p "$RUN_DIR" || die "could not make $RUN_DIR"
+    private_run_dir || die "$RUN_DIR is a symbolic link or not this user's directory, so nothing is written there"
     conf="$RUN_DIR/channels.conf"
-    channels_config "$(ch_mono)" "$(ch_swap)" "$(ch_balance)" "$(ch_get output)" > "$conf" \
+    text=$(channels_config "$(ch_mono)" "$(ch_swap)" "$(ch_balance)" "$(ch_get output)") \
         || die "could not write $conf"
+    write_config channels.conf <<<"$text" || die "could not write $conf"
     # In the unit's own control group, so that stopping the unit stops it too.
     channels_follow &
     exec pipewire -c "$conf"
@@ -890,7 +940,7 @@ HOW="log out and in, or: systemctl --user restart $FLOOR_UNIT"
 # run: a restart of an idle pipewire-pulse each install, which costs nothing,
 # rather than a floor reported in effect that is not.
 changed_at() {
-    local sum line now
+    local sum line now tmp=""
     sum=$(sha256sum < "$DROPIN" | cut -d' ' -f1)
     # The braces carry the redirection's own error: `read < "$STAMP" 2>/dev/null`
     # opens the stamp before it silences anything, so with no stamp yet -- a
@@ -901,9 +951,14 @@ changed_at() {
         return 0
     fi
     now=$(date +%s)
+    # Under a name mktemp makes, renamed into place, as kv_set writes the
+    # state: a fixed name beside the stamp was written through whatever stood
+    # at it, a link to another file among them, and was one file for two runs
+    # at once.
     mkdir -p "${STAMP%/*}" 2>/dev/null \
-        && printf '%s %s\n' "$sum" "$now" > "$STAMP.tmp" 2>/dev/null \
-        && mv -f "$STAMP.tmp" "$STAMP" 2>/dev/null
+        && tmp=$(mktemp "${STAMP%/*}/.floor.stamp.XXXXXX" 2>/dev/null) \
+        && { printf '%s %s\n' "$sum" "$now" > "$tmp" && mv -fT -- "$tmp" "$STAMP"; } 2>/dev/null \
+        || { [[ -n "$tmp" ]] && rm -f -- "${tmp:?}"; }
     printf '%s\n' "$now"
 }
 

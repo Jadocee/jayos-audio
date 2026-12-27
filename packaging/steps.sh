@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The build, check and install steps of the jayos-denoise package.
+# The build, check and install steps of the jayos-audio package.
 #
 #   steps.sh pin                          print the plugin commit this tree pins
 #   steps.sh checkout <plugin-tree>       check that commit out, prove it is out, and
@@ -47,9 +47,13 @@
 # `checkout`; `check` proves the tree it checks is that commit with every one
 # of them in it and nothing else. They are this package's changes to the
 # plugin, each with its reason in its own header, and docs/DEEPFILTERNET.md
-# names them. A bump of the pin is the _commit= line and whatever patch no
-# longer applies to the new commit: the checkout stops on that one, naming
-# it, before anything is fetched.
+# names them. tests/shell/test-source-guards.sh pins each by its sha256. One
+# changes the fork's Cargo.lock, which no other may, moving crates RustSec
+# has advisories against to the releases that fix them, and that suite holds
+# it to the moves it was reviewed to make. A bump of the pin is the _commit=
+# line and whatever patch no longer applies to the new commit, refreshed and
+# pinned again: the checkout stops on that one, naming it, before anything
+# is fetched.
 #
 # WHY THIS FORK, WHY --no-default-features, WHAT A BUILD COSTS
 #
@@ -180,17 +184,40 @@ step_checkout() {
     # git apply --reverse --check reads a patch against the tree as it is,
     # so the first of two patches to one file reads as absent once the
     # second is in (RUN, git 2.43). Untracked files, cargo's target/ among
-    # them, are left alone.
+    # them, are left alone, but for the ones the patches add (below).
     git -C "$tree" -c advice.detachedHead=false checkout --quiet --force --detach "$pin" 2>/dev/null \
         || die "commit $pin is not in $tree; the fork no longer has it, or the clone is not of the fork"
     head=$(git -C "$tree" rev-parse HEAD 2>/dev/null) || die "git could not say what $tree holds"
     [[ "$head" == "$pin" ]] || die "$tree is at $head after checking out $pin"
 
+    # What the patches add, taken out before they go on again. A file a
+    # patch adds is untracked once it is there, so --force leaves it, and
+    # git apply refuses to add a file that exists: a second checkout over a
+    # real clone stopped at 0002, whose ladspa/tests/worker_exits.rs the
+    # first had added (RUN). So the paths git reads the patches as creating
+    # are removed first, and nothing else -- not the whole clone through git
+    # clean, which would take cargo's target/ and the build in it, and not
+    # by skipping a patch that looks applied, for the reason above. git clean
+    # removes none of them that is tracked; -x takes one the fork's
+    # .gitignore covers, which git apply refuses all the same; and literal
+    # pathspecs make each path itself, never a pattern over somebody's file.
+    local p a
+    local -a added=()
+    while IFS= read -r p; do
+        while IFS= read -r a; do
+            added+=("$a")
+        done < <(git -C "$tree" apply --summary "$p" | sed -n 's/^ create mode [0-7]\{6\} //p')
+    done < <(patch_list)
+    if (( ${#added[@]} )); then
+        GIT_LITERAL_PATHSPECS=1 git -C "$tree" clean --quiet --force -x -- "${added[@]}" \
+            || die "git could not take what the patches add out of $tree before applying them again"
+    fi
+
     # In order, each checked against the tree the ones before it made, so a
     # patch to a file an earlier one changed is read the way it was written.
     # One that does not apply stops here, before the fetch, naming itself: a
     # patch written for the commit before a bump.
-    local p name
+    local name
     while IFS= read -r p; do
         name=${p#"$ROOT/"}
         git -C "$tree" apply --check "$p" 2>/dev/null \
@@ -223,9 +250,10 @@ step_fetch() {
     local tree host
     tree=$(tree_arg "${1:-}") || exit 1
     cargo_env "$tree"
-    # The lockfile is the pin for everything the commit id does not cover:
-    # --locked refuses to resolve anything Cargo.lock does not already name,
-    # and the host target keeps the fetch to what this machine builds.
+    # The lockfile, as checkout's patches leave it, is the pin for everything
+    # the commit id does not cover: --locked refuses to resolve anything
+    # Cargo.lock does not already name, and the host target keeps the fetch
+    # to what this machine builds.
     host=$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')
     [[ -n "$host" ]] || die "rustc did not say which target this host is; is a toolchain selected? (rustup default stable)"
     ( cd "$tree" && cargo fetch --locked --target "$host" ) || die "cargo fetch failed"

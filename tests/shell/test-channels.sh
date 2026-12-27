@@ -17,8 +17,10 @@
 # with any adjustment on, sets a running sink's gains live, and stops the host
 # and gives the default back to the device with none on -- stopping first, so
 # that its watcher cannot take the default again; that `output` moves the
-# playback side; and that the watcher follows a device a person chooses and
-# undoes anything else's move of the playback side.
+# playback side; that the watcher follows a device a person chooses and
+# undoes anything else's move of the playback side; and that a name no device
+# has, given or made the default, is refused and never reaches the host's
+# configuration, which no link at its name or the run directory's redirects.
 #
 # Then under a real PipeWire and WirePlumber, in a box of their own with two
 # stand-in devices: a tone played into the default output comes out of the
@@ -228,6 +230,16 @@ check "no device named while none is chosen" 0 "$(grep -c 'target.object' <<<"$O
 state "output=alsa_output.speakers"
 engine channels config
 says "a chosen device is played on by name" 'target.object = "alsa_output.speakers"' "$OUT"
+# A name closing the configuration's quote went on as the host's own
+# configuration (src/jayos-audio, node_name_ok): left out, and WirePlumber
+# links the default.
+EXEC='x" } ] context.exec = [ { path = "/bin/touch" args = "pwned" } ] #'
+for name in "$EXEC" 'alsa_output.speakers\'; do
+    state "output=$name"
+    engine channels config
+    check "a state file holding a name that is no device's: the configuration names no device" "0|0" \
+        "$RC|$(grep -c 'target.object\|context.exec' <<<"$OUT")"
+done
 
 # ── status ───────────────────────────────────────────────────────────────────
 echo
@@ -370,6 +382,16 @@ for not in jayos_channels_sink easyeffects_sink alsa_output.speakers.monitor; do
     engine channels output "$not"
     check "$not is refused as a device to play on" 1 "$RC"
 done
+NAMES=("$EXEC" $'alsa_output.speakers\nmono=off')
+WHY=("a double quote in it" "a newline in it")
+for i in "${!NAMES[@]}"; do
+    rm -f "${ST:?}/moves"
+    state "mono=on" "output=alsa_output.headphones"
+    engine channels output "${NAMES[$i]}"
+    check "a name with ${WHY[$i]} is refused, and nothing moved or recorded" \
+        "1|output=alsa_output.headphones|" \
+        "$RC|$(grep '^output=' "$STATE")|$(cat "$ST/moves" 2>/dev/null)"
+done
 
 # ── the host and its watcher ─────────────────────────────────────────────────
 echo
@@ -381,6 +403,23 @@ check "the host runs PipeWire on the configuration it wrote" "-c $WORK/run/jayos
     "$(cat "$ST/pipewire.args" 2>/dev/null)"
 says "which plays on the device recorded" 'target.object = "alsa_output.headphones"' "$(cat "$WORK/run/jayos-audio/channels.conf")"
 check "and its watcher reads the default metadata as it changes" 1 "$(calls 'pw-metadata -n default -m')"
+# What `pipewire -c` reads is written so that nothing at its name redirects
+# the write (src/jayos-audio, write_config).
+fresh
+state "mono=on" "output=alsa_output.headphones"
+mkdir -p "$WORK/run/jayos-audio"
+printf 'precious\n' > "$WORK/outside"
+ln -s "$WORK/outside" "$WORK/run/jayos-audio/channels.conf"
+engine channels host
+check "a link at the configuration's name is replaced, not written through" "precious|file" \
+    "$(cat "$WORK/outside")|$([[ -f "$WORK/run/jayos-audio/channels.conf" && ! -L "$WORK/run/jayos-audio/channels.conf" ]] && echo file)"
+fresh
+mkdir -p "$WORK/run" "$WORK/elsewhere"
+ln -s "$WORK/elsewhere" "$WORK/run/jayos-audio"
+engine channels host
+check "a run directory that is a link is refused, running nothing and writing nothing" "1|absent|0" \
+    "$RC|$([[ -e "$ST/pipewire.args" ]] && echo ran || echo absent)|$(find "$WORK/elsewhere" -mindepth 1 | grep -c .)"
+rm -f "${WORK:?}/run/jayos-audio"
 
 # The watcher, fed a run of changes.
 fresh
@@ -405,6 +444,18 @@ check "the device chosen is recorded" "output=alsa_output.headphones" "$(grep '^
 check "and the sink is the default again" '{ "name": "jayos_channels_sink" }' "$(meta default.configured.audio.sink)"
 check "the sink chosen, EasyEffects' sink chosen, another stream moved and its own moves change nothing else" 1 \
     "$(grep -c 'default.configured.audio.sink {' "$ST/calls")"
+
+# A default no device's name could be: passed over, as the sink chosen is.
+fresh
+state "mono=on" "output=alsa_output.speakers"
+printf '81 jayos_channels_sink Audio/Sink\n82 jayos_channels_output Stream/Output/Audio\n' > "$ST/nodes"
+{ echo 'Found "default" metadata 34'
+  printf "update: id:0 key:'default.configured.audio.sink' value:'%s' type:'Spa:String:JSON'\n" \
+      "$(jq -nc --arg n "$EXEC" '{name: $n}')"; } > "$ST/monitor"
+engine channels host
+check "a default named with a quote in it is not moved onto, recorded or answered" \
+    "|output=alsa_output.speakers|0" \
+    "$(cat "$ST/moves" 2>/dev/null)|$(grep '^output=' "$STATE")|$(grep -c 'default.configured.audio.sink {' "$ST/calls")"
 
 # ── the unit ─────────────────────────────────────────────────────────────────
 echo

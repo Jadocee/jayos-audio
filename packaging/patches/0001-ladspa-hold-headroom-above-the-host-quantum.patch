@@ -1,5 +1,5 @@
 From 57a53b03de9526da598f816b253434bafb928ce9 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: jayos-audio <jayos-audio@users.noreply.github.com>
 Date: Sat, 17 Oct 2026 04:06:56 +0000
 Subject: [PATCH] ladspa: hold headroom above what the host's quantum needs
 

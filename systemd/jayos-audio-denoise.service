@@ -16,6 +16,33 @@ Type=simple
 ExecStart=/usr/lib/jayos-audio/jayos-audio denoise host
 Restart=on-failure
 RestartSec=2
+# Sandboxing, as far as the host is known to bear it. The host is a
+# `pipewire -c` client, and these four are among the six that PipeWire's own
+# filter-chain.service runs `pipewire -c filter-chain.conf` under, as its
+# pipewire-pulse.service runs pipewire-pulse (src/daemon/systemd/user/ at
+# PipeWire's b3afa63, read).
+#
+# Nothing the host runs -- bash, pipewire, jq and the pw-* tools -- is setuid
+# or has file capabilities, so it gives up nothing, and a host made to run
+# something else gains no privilege through a program that has. Real time
+# comes from rtkit, asked over D-Bus, which this leaves alone.
+NoNewPrivileges=yes
+# Nothing in it changes its execution domain.
+LockPersonality=yes
+# Nothing in it makes a namespace, and making one opens more of the kernel
+# to a process than this one needs.
+RestrictNamespaces=yes
+# Everything it runs is native, so a system call through another
+# architecture's interface, a second set of ways into the kernel, is refused.
+SystemCallArchitectures=native
+#
+# Not taken: MemoryDenyWriteExecute and SystemCallFilter, the other two of
+# upstream's six, until a host has run under them with the plugin loaded,
+# since a refusal there would end the host or refuse the plugin's library
+# as the filter starts; RestrictRealtime, which refuses the real time the
+# host is for; and ProtectSystem, ProtectHome, PrivateTmp and PrivateUsers,
+# which a user unit is given only through a user namespace of its own, not
+# tried here with a real-time client.
 
 [Install]
 WantedBy=graphical-session.target

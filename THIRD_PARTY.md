@@ -16,12 +16,13 @@ matters for what a reader may do with each:
 
 One file here is adapted from another project:
 `share/wireplumber/wireplumber.conf.d/50-alsa-soft-mixer.conf`, whose rule is
-omarchy's (its section below). Two are changes to another
-project's files: `packaging/patches/0001-ladspa-hold-headroom-above-the-host-quantum.patch`
-and `packaging/patches/0002-ladspa-stop-and-join-the-worker-on-drop.patch`,
-whose context lines quote the fork's `ladspa/src/lib.rs` (next section); the
-second also adds a test of this package's, `ladspa/tests/worker_exits.rs`, to
-the fork's tree. The
+omarchy's (its section below). Three are changes to another
+project's files: `packaging/patches/0001-ladspa-hold-headroom-above-the-host-quantum.patch`,
+`packaging/patches/0002-ladspa-stop-and-join-the-worker-on-drop.patch` and
+`packaging/patches/0003-cargo-lock-move-advised-crates-to-fixed-releases.patch`,
+whose context lines quote the fork's `ladspa/src/lib.rs` and, in the third,
+its `Cargo.lock` (next section); the second also adds a test of this
+package's, `ladspa/tests/worker_exits.rs`, to the fork's tree. The
 code and documents that did not start here came from JayOS, last section.
 
 ## ismailivanov/DeepFilterNetPlus (MIT OR Apache-2.0) -- built, not vendored
@@ -37,17 +38,21 @@ crate) under it, and the full DeepFilterNet 3 model,
 -- embedded in the `.so` with `include_bytes!`. makepkg clones the fork and
 `packaging/steps.sh` builds it, after applying `packaging/patches/` to it.
 
-The patch is the one part of the fork in this repository: a unified diff of
-`ladspa/src/lib.rs`, whose unchanged context lines -- three around each
-change, as git writes them -- are the fork's code, quoted so that `git apply`
-can find where each change goes. The changed lines are this package's. The
-patched file is the fork's file modified, so the patch is offered on the
-fork's terms, MIT OR Apache-2.0 at the user's option, as the fork's
-`LICENSE` below asks of a contribution; it is not under this repository's
-MIT alone. It was written on 2026-10-17 against the pin.
+The three patches are the one part of the fork in this repository: unified
+diffs of `ladspa/src/lib.rs` and, in 0003, of `Cargo.lock`, whose unchanged
+context lines -- three around each change, as git writes them -- are the
+fork's, quoted so that `git apply` can find where each change goes, and
+0002's new test, `ladspa/tests/worker_exits.rs`. The changed lines are this
+package's; 0003's are the versions and checksums cargo wrote for the
+releases it moves six crates to. The patched files are the fork's files
+modified, so the patches are offered on the fork's terms, MIT OR Apache-2.0
+at the user's option, as the fork's `LICENSE` below asks of a contribution;
+they are not under this repository's MIT alone. 0001 was written on
+2026-10-17 against the pin, 0002 on 2026-11-07 on top of it, and 0003 on
+2026-12-06, on top of both, changing the lock alone.
 
 The fork's `LICENSE`, `LICENSE-MIT` and `LICENSE-APACHE` are installed with
-the package, under `/usr/share/licenses/jayos-denoise/DeepFilterNetPlus/`
+the package, under `/usr/share/licenses/jayos-audio/DeepFilterNetPlus/`
 (`packaging/steps.sh`, `package`). Both crates' `Cargo.toml` say
 `license = "MIT/Apache-2.0"` and `authors = ["Hendrik Schröter"]`, upstream's
 author, and the fork's README credits the DeepFilterNet contributors.
@@ -96,18 +101,22 @@ repeated here; the package installs it.
 
 ### What else is inside the `.so`, and what the package does not install
 
-The `.so` is not only the fork's code. Run at the pin on 2026-10-03,
+The `.so` is not only the fork's code. Run at the pin with
+`packaging/patches/` applied, on 2026-12-06,
 
     cargo tree --frozen -p deep-filter-ladspa --no-default-features \
         -e normal,no-proc-macro --target x86_64-unknown-linux-gnu
 
-names 102 packages built for the plugin: the fork's two crates, xobs'
-`ladspa.rs` from git, and 99 from crates.io. The licence expressions their
-manifests give, as cargo prints them:
+names 97 packages built for the plugin: the fork's two crates, xobs'
+`ladspa.rs` from git, and 94 from crates.io. At the pin alone, on
+2026-10-03, it named 102: the lock patch moves `anyhow` to 1.0.103, which no
+longer depends on `backtrace`, and `backtrace` took `addr2line`, `gimli`,
+`object` and `rustc-demangle` with it, five licensed MIT or Apache-2.0. The
+licence expressions the 97 manifests give, as cargo prints them:
 
 | Licence expression | Packages |
 |---|---|
-| `MIT OR Apache-2.0`, `MIT/Apache-2.0` or `Apache-2.0 OR MIT` | 78, the fork's two among them |
+| `MIT OR Apache-2.0`, `MIT/Apache-2.0` or `Apache-2.0 OR MIT` | 73, the fork's two among them |
 | `MIT` | 9 |
 | `Unlicense OR MIT` or `Unlicense/MIT` | 6 |
 | `MIT AND (MIT OR Apache-2.0)` (`libm`) | 1 |

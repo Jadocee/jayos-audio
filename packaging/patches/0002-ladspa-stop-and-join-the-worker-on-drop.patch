@@ -1,5 +1,5 @@
 From 0c589c9c4341ddc4150ee781086c9cce7dc8b13a Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: jayos-audio <jayos-audio@users.noreply.github.com>
 Date: Sat, 7 Nov 2026 04:46:04 +0000
 Subject: [PATCH] ladspa: stop and join the worker when the plugin is dropped
 
