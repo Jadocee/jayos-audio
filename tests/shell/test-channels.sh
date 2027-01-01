@@ -73,7 +73,8 @@ finish() {
 # ── the stand-ins ────────────────────────────────────────────────────────────
 #
 # $ST holds the machine: ch-active and ch-enabled for the unit, nodes for what
-# pw-dump lists ("id node.name media.class" per line), meta.<key> for the
+# pw-dump lists ("id node.name media.class" per line), changed for the array
+# it prints after that one, meta.<key> for the
 # default metadata, moves for target.object set on a node, monitor for what
 # `pw-metadata -m` prints, calls for every call made.
 BIN="$WORK/bin"
@@ -104,6 +105,8 @@ cat > "$BIN/pw-dump" <<'STUB'
 [[ -f "$ST/nodes" ]] || { echo '[]'; exit 0; }
 jq -Rn '[inputs | split(" ") | {id: (.[0] | tonumber), type: "PipeWire:Interface:Node",
          info: {props: {"node.name": .[1], "media.class": .[2]}}}]' < "$ST/nodes"
+cat "$ST/changed" 2>/dev/null
+exit 0
 STUB
 cat > "$BIN/pw-metadata" <<'STUB'
 #!/usr/bin/env bash
@@ -304,6 +307,22 @@ engine channels set mono=off
 check "where PipeWire refuses the live change, the host restarts" "0|1" \
     "$RC|$(calls 'systemctl --user restart jayos-audio-channels.service')"
 rm -f "$ST/pwcli-fail"
+
+# The sink's own node changing while the graph is printed comes again in a
+# second array: one node still, not two.
+printf '[{"id":81,"type":"PipeWire:Interface:Node","info":{"props":{"node.name":"jayos_channels_sink"}}}]\n' > "$ST/changed"
+: > "$ST/calls"
+engine channels set mono=on
+check "with the sink printed again as it changed: the gains live, to its one id, and no restart" "0|1|0" \
+    "$RC|$(calls '^pw-cli set-param 81 Props')|$(calls 'systemctl --user restart')"
+# And an id with no info is a node that has gone.
+printf '[{"id":81,"info":null}]\n' > "$ST/changed"
+: > "$ST/calls"
+engine channels set mono=off
+check "with the sink gone by the end of it: nothing is set on its id, and the host is started again" "0|1" \
+    "$(calls '^pw-cli set-param')|$(calls 'systemctl --user restart jayos-audio-channels.service')"
+rm -f "$ST/changed"
+engine channels set mono=off
 
 # The sink is the default now, so the device is the one recorded.
 : > "$ST/calls"
