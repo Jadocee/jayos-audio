@@ -101,10 +101,11 @@ check "and verifies it, runs the check, verifies it again, writes the notes and 
     "$(grep -oE 'publish-release\.sh (verify|notes|publish)|tools/check\.sh' "$WF" | sed 's/^publish-release\.sh //' | paste -sd'|' -)"
 # Comments left out, so that a comment naming the command cannot stand in for
 # the step.
-check "and installs mold, the linker the recipe builds with, and numpy, which test-measure.sh needs, before the check" \
-    "mold python3-numpy|tools/check.sh" \
-    "$(grep -vE '^[[:space:]]*#' "$WF" | grep -oE 'apt-get install -y --no-install-recommends [a-z0-9 .+-]+$|tools/check\.sh$' \
-       | sed 's/^apt-get install -y --no-install-recommends //' | paste -sd'|' -)"
+check "and installs mold, the linker the recipe builds with, numpy, which test-measure.sh needs, and ShellCheck, before the check" \
+    "mold python3-numpy|shellcheck|tools/check.sh" \
+    "$(grep -vE '^[[:space:]]*#' "$WF" | grep -oE 'apt-get install -y --no-install-recommends mold python3-numpy$|>> "\$GITHUB_PATH"$|tools/check\.sh$' | sed 's/.*install-recommends //; s/.*GITHUB_PATH"$/shellcheck/; s/^run: //' | paste -sd'|' -)"
+check "and ShellCheck 0.12.0, from the project's release, held to its tarball's sha256" "1|1|1|1" \
+    "$(grep -cE '^[[:space:]]+SHELLCHECK_URL: https://github\.com/koalaman/shellcheck/releases/download/v0\.12\.0/shellcheck-v0\.12\.0\.linux\.x86_64\.tar\.xz$' "$WF")|$(grep -cE '^[[:space:]]+SHELLCHECK_SHA256: [0-9a-f]{64}$' "$WF")|$(grep -cxF '          echo "$SHELLCHECK_SHA256  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum -c -' "$WF")|$(grep -cxF '          echo "$RUNNER_TEMP/shellcheck-v0.12.0" >> "$GITHUB_PATH"' "$WF")"
 check "with each job's checkout pinned by commit, and every branch fetched" "2|2" \
     "$(grep -cE 'uses: actions/checkout@[0-9a-f]{40} ' "$WF")|$(grep -cE '^[[:space:]]+fetch-depth: 0$' "$WF")"
 check "and no secret but the job's own token" "" \

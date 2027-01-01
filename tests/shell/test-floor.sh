@@ -112,7 +112,7 @@ STAMP="$STATE/jayos-audio/floor.stamp"
 
 # A fresh case: the given state and start time, no stamp, the shipped file.
 reset() { # reset <active|inactive> <start offset from now, seconds>
-    rm -rf "$WORK/usr" "$STATE" "$ST"/*
+    rm -rf "${WORK:?}/usr" "${STATE:?}" "${ST:?}"/*
     mkdir -p "${INSTALLED%/*}"
     cp "$DROPIN" "$INSTALLED"
     echo "$1" > "$ST/state"

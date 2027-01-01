@@ -211,6 +211,8 @@ ch_set() { kv_set "$CH_STATE_FILE" "$@"; }
 # where a redirection wrote through the link to its target. -T, so that a
 # link to a directory at the name is replaced too, not moved into.
 private_run_dir() {
+    # The mode is for this directory alone: the one above it is the login's.
+    # shellcheck disable=SC2174
     mkdir -p -m 0700 -- "$RUN_DIR" 2>/dev/null || return 1
     [[ -d "$RUN_DIR" && ! -L "$RUN_DIR" && -O "$RUN_DIR" ]]
 }
@@ -389,11 +391,20 @@ EOF
 # or the tool not installed. Callers treat that as "not known", not as "no".
 
 # The id of the node whose node.name is $1.
+#
+# pw-dump prints the graph as one array, and then another for what changed
+# while it was printing: an object again, or its id with a null info where it
+# has gone. Read as a second graph, the node named in both gave two ids, which
+# no call to pw-cli takes, and one that had gone was still found. So the
+# arrays are applied in order, as parse_dump in rust/crates/jayos-core/src/
+# pw_route.rs applies them.
 node_id() {
     command -v pw-dump >/dev/null 2>&1 || return 1
     local id
-    id=$(pw-dump 2>/dev/null | jq -r --arg n "$1" \
-        'first(.[] | select(.type == "PipeWire:Interface:Node" and .info.props["node.name"] == $n) | .id) // empty' 2>/dev/null)
+    id=$(pw-dump 2>/dev/null | jq -rs --arg n "$1" \
+        'reduce .[][] as $o ([]; map(select(.id != $o.id))
+            + [$o | select(.type == "PipeWire:Interface:Node" and .info.props["node.name"] == $n)])
+         | .[0].id // empty' 2>/dev/null)
     [[ -n "$id" ]] && printf '%s\n' "$id"
 }
 

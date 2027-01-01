@@ -47,7 +47,9 @@ bad()  { printf '  \033[31mfail\033[0m %s\n' "$1"; FAIL=$((FAIL + 1)); }
 
 # Sourced in a subshell for each question, so nothing it sets leaks into the
 # next case. startdir is the real one here; the function runs below point it
-# at a scratch tree instead.
+# at a scratch tree instead. It is the recipe that reads it, and a recipe is
+# no script of ShellCheck's to follow.
+# shellcheck disable=SC2034,SC1090
 recipe() { ( set +u; startdir="$ROOT/packaging/arch"; source "$RECIPE"; eval "$1" ); }
 
 # The recipe with its comments stripped, for the questions a sourced recipe
@@ -471,9 +473,10 @@ PROBES=$(sed -n 's/^probe //p' <<<"$FOUND")
 # /usr/bin where the package installs them. Any other expansion as a command
 # word is one no row can be named for.
 DYNAMIC=$(sed -n 's/^dynamic //p' <<<"$FOUND" | while IFS=: read -r f n; do
-    [[ "$f" == src/jayos-denoise ]] && sed -n "${n}p" "$ROOT/$f" | grep -qF 'exec "$ENGINE"' && continue
+    line=$(sed -n "${n}p" "$ROOT/$f")
+    [[ "$f" == src/jayos-denoise ]] && grep -qF 'exec "$ENGINE"' <<<"$line" && continue
     [[ "$f" == src/easyeffects.sh ]] \
-        && sed -n "${n}p" "$ROOT/$f" | grep -qE '(^|[^[:alnum:]_])"\$(engine_path|helper|builder)" ' && continue
+        && grep -qE '(^|[^[:alnum:]_])"\$(engine_path|helper|builder)" ' <<<"$line" && continue
     printf '%s:%s\n' "$f" "$n"
 done)
 

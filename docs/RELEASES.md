@@ -54,6 +54,15 @@ Nor has it numpy, which `tests/shell/test-measure.sh` measures with, so the
 same step installs `python3-numpy`: without it that suite examines nothing
 and exits 2, and the check with it.
 
+The check holds every shell script to ShellCheck with
+`--extended-analysis=false`, an option ShellCheck took from 0.10.0, since
+2027-01-01. Ubuntu 24.04's archive carries 0.9.0, which refuses it, so the
+workflow installs 0.12.0 from the project's own release before the check,
+refused unless its tarball has the sha256 pinned beside the step. The machine
+a release is made on needs ShellCheck 0.10 or later as well: without it the
+check ends with that step not exercised, exit 2, and `tools/release.sh`
+refuses the release.
+
 Then, in JayOS, `tools/jayos-audio-release.sh <version> --apply` pins the
 release: it fetches the tag, verifies it against JayOS's own
 `.github/allowed_signers`, writes its version and commit into the recipe, and
@@ -103,7 +112,8 @@ examined nothing, so no release was published. RUN here: that suite
 passes under numpy 1.26.4, the version Ubuntu 24.04 carries. A workflow
 runs from the file at its tag, and `v2.1.0`'s is not run again: `2.2.0`
 follows it, with numpy in the check, the hosts' sandboxing and the fixes
-made since.
+made since. `2.2.1` reads what `pw-dump` adds as the graph changes
+while it prints, which could restart a host in the middle of a sound.
 
 Read, not run: the step that installs mold before the check, added on
 2026-12-03; `python3-numpy` in it, and the two jobs the workflow has been

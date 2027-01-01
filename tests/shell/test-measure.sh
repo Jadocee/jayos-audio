@@ -120,7 +120,7 @@ echo "the clips"
 python3 -I -c 'import json, sys; p = json.load(open(sys.argv[1])); p["speech"][1] = "0" * 64; json.dump(p, open(sys.argv[2], "w"))' "$WORK/clips/pins.json" "$WORK/badpins.json"
 out=$(python3 -I "$MEASURE" levels --plugin "$WORK/stub.so" --assets "$WORK/clips" --pins "$WORK/badpins.json" --work "$WORK/bad" 2>&1); rc=$?
 check "a clip that does not hash to its pin is refused, by name, before anything runs" "1|1|0" \
-    "$rc|$(grep -c '^measure: clean_freesound_33711.wav hashes to [0-9a-f]\{64\}, not the 0\{64\}' <<< "$out")|$(ls "$WORK/bad" 2>/dev/null | grep -c '^in-')"
+    "$rc|$(grep -c '^measure: clean_freesound_33711.wav hashes to [0-9a-f]\{64\}, not the 0\{64\}' <<< "$out")|$(find "$WORK/bad" -mindepth 1 -maxdepth 1 -name 'in-*' 2>/dev/null | wc -l)"
 check "  and the script pins the two the tables were measured on" "2" \
     "$(grep -cE '^    "(speech|noise)": \("(clean_freesound_33711|noise_freesound_2530)\.wav", "(2d885e9f45c0f9381aee09a397ecd160aff1875ffb75ebe2217d21c3511b0d5d|cc774d58170fc5b8f143345ef8ff31583feef71f23f447336fdd56c8478d8a8a)"\),$' "$MEASURE")"
 check "  fetched from the fork at the commit the recipe pins" "1|1" \
