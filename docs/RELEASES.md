@@ -103,7 +103,8 @@ examined nothing, so no release was published. RUN here: that suite
 passes under numpy 1.26.4, the version Ubuntu 24.04 carries. A workflow
 runs from the file at its tag, and `v2.1.0`'s is not run again: `2.2.0`
 follows it, with numpy in the check, the hosts' sandboxing and the fixes
-made since.
+made since. `2.2.1` reads what `pw-dump` adds as the graph changes
+while it prints, which could restart a host in the middle of a sound.
 
 Read, not run: the step that installs mold before the check, added on
 2026-12-03; `python3-numpy` in it, and the two jobs the workflow has been
