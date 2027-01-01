@@ -102,7 +102,7 @@ mkdir -p "$REPO/packaging/arch" "$REPO/src" "$REPO/contract" "$REPO/docs"
 cp "$ROOT/packaging/steps.sh" "$REPO/packaging/steps.sh"
 cp "$ROOT/src/jayos-audio" "$ROOT/src/jayos-denoise" "$ROOT/src/easyeffects-lib.sh" "$ROOT/src/easyeffects.sh" "$REPO/src/"
 cp "$ROOT/VERSION" "$REPO/VERSION"
-cp -r "$ROOT/systemd" "$ROOT/share" "$REPO/"
+cp -R "$ROOT/systemd" "$ROOT/share" "$REPO/"
 cp "$ROOT"/contract/* "$REPO/contract/"
 printf 'stand-in: this repository'"'"'s licence\n' > "$REPO/LICENSE"
 printf 'stand-in: third-party notices\n' > "$REPO/THIRD_PARTY.md"
@@ -781,6 +781,8 @@ exit "\$s"
 SUITE
 }
 check_tree() { baseline; "$@"; steps check "$PLUG"; }
+# prints <tree|nm> <text>: the stand-in for that command says this instead.
+prints() { printf '%s\n' "$2" > "$F/$1.out"; }
 PLUG_REAL=$(realpath "$PLUG")
 
 check_tree true
@@ -840,15 +842,15 @@ steps check "$PLUG"
 expect_fail "no built .so fails before anything is run" "build first"
 
 echo "  -- the resolved feature tree"
-check_tree eval 'printf "%s\n" "$TREE_DEFAULT" > "$F/tree.out"'
+check_tree prints tree "$TREE_DEFAULT"
 expect_fail "the default-features tree, with default-model-ll, fails" "low-latency model feature is in"
-check_tree eval 'printf "%s\n" "$TREE_NONE" > "$F/tree.out"'
+check_tree prints tree "$TREE_NONE"
 expect_fail "a tree with neither model feature fails" "full-model feature is not in"
-check_tree eval 'printf "%s\n" "$TREE_LL_ONLY" > "$F/tree.out"'
+check_tree prints tree "$TREE_LL_ONLY"
 expect_fail "default-model-ll alone is not read as default-model" "full-model feature is not in"
-check_tree eval 'printf "%s\n" "$TREE_FULL_STAR" > "$F/tree.out"'
+check_tree prints tree "$TREE_FULL_STAR"
 expect_ok "default-model printed only as a repeated node, with \"(*)\", is still found"
-check_tree eval 'printf "%s\n" "$TREE_LL_STAR" > "$F/tree.out"'
+check_tree prints tree "$TREE_LL_STAR"
 expect_fail "default-model-ll printed only as a repeated node, with \"(*)\", is still found" "low-latency model feature is in"
 check_tree eval 'printf "101" > "$F/status.tree"'
 expect_fail "a cargo tree that fails fails check" "cargo tree failed"
@@ -877,9 +879,9 @@ check_tree eval 'printf "version https://git-lfs.github.com/spec/v1\n" > "$PLUG/
 expect_fail "a low-latency tarball that is no gzip stream fails, rather than passing as an absence" "DeepFilterNet3_ll_onnx.tar.gz $UNFINDABLE"
 
 echo "  -- the exported descriptor"
-check_tree eval 'printf "%s\n" "$NM_NONE" > "$F/nm.out"'
+check_tree prints nm "$NM_NONE"
 expect_fail "no ladspa_descriptor fails; get_ladspa_descriptor is not it" "exports no ladspa_descriptor"
-check_tree eval 'printf "%s\n" "$NM_UNDEF" > "$F/nm.out"'
+check_tree prints nm "$NM_UNDEF"
 expect_fail "an undefined (U) ladspa_descriptor is not an export" "exports no ladspa_descriptor"
 check_tree eval 'printf "1" > "$F/status.nm"'
 expect_fail "an nm that fails fails check" "nm could not read"

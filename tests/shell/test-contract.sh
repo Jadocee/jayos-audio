@@ -461,6 +461,11 @@ printf '%s\n' '#!/usr/bin/env bash' \
     '{ printf "%s:" "$PWD"; printf " %q" "$@"; printf "\n"; } >> "${0%/*}/calls"' \
     'exit 0' > "$CARGO_STANDIN/cargo"
 chmod +x "$CARGO_STANDIN/cargo"
+# And a ShellCheck that finds nothing, since a copy's scripts are this
+# checkout's, which tools/check.sh holds to the real one itself, and what its
+# step answers is tests/shell/test-check.sh's.
+printf '%s\n' '#!/usr/bin/env bash' 'echo "version: 0.0.0"' > "$CARGO_STANDIN/shellcheck"
+chmod +x "$CARGO_STANDIN/shellcheck"
 STANDIN=
 seen=$(PATH="$CARGO_STANDIN:$PATH" bash -c 'command -v cargo')
 ( cd "$WORK" && PATH="$CARGO_STANDIN:$PATH" cargo --version ) >/dev/null 2>&1
@@ -487,7 +492,7 @@ stubbed() { # stubbed <status>...: prints the copy's path
     printf '%s' "$d"
 }
 
-checksh() { # checksh <dir>: OUT and STATUS, with the stand-in cargo first on PATH
+checksh() { # checksh <dir>: OUT and STATUS, with the two stand-ins first on PATH
     OUT=$(cd "$1" && PATH="$CARGO_STANDIN:$PATH" TMPDIR="$WORK/tmp" bash tools/check.sh 2>&1)
     STATUS=$?
 }
@@ -570,14 +575,14 @@ else
     echo 'package() {' >> "$D/packaging/arch/PKGBUILD"
     checksh "$D"
     status_is "outside git, a syntax error in packaging/arch/PKGBUILD fails check.sh" 1
-    only_syntax_error "and it is the one named" "./packaging/arch/PKGBUILD"
+    only_syntax_error "and it is the one named" "packaging/arch/PKGBUILD"
     says "as the shell syntax step's failure" "FAILED: shell syntax"
 
     D=$(stubbed 0)
     printf 'if then\n' > "$D/tools/new.sh"
     checksh "$D"
     status_is "outside git, a syntax error in a new tools/new.sh fails check.sh" 1
-    only_syntax_error "and it is the one named" "./tools/new.sh"
+    only_syntax_error "and it is the one named" "tools/new.sh"
 fi
 
 D=$(stubbed 0 2)
@@ -732,7 +737,7 @@ if [[ "$(grep -cE '^[[:space:]]+\( cd rust && env "\$\{link\[@\]\}" cargo (build
 else
     bad "check.sh's rust/ step does not link through rust/.cargo/config.toml's mold, falling back only without it"
 fi
-if grep -vE '^[[:space:]]*#' "$ROOT/tools/check.sh" | grep -qx 'run "rust/" rust_checks'; then
+if grep -qx 'run "rust/" rust_checks' < <(grep -vE '^[[:space:]]*#' "$ROOT/tools/check.sh"); then
     pass "and check.sh runs that step"
 else
     bad "check.sh defines a rust/ step it never runs"

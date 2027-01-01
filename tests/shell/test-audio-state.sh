@@ -1145,6 +1145,8 @@ if grep -q '"(null)"' "$C/sinks.json" && grep -q '"(null)"' "$C/sink-inputs.json
     else
         pass "no \"(null)\" reaches the popup"
     fi
+    # The apostrophe is the one in the device's own name.
+    # shellcheck disable=SC1112
     if grep -qF '"id":"43","name":"alsa_output.usb-headset","description":"Jay’s AirPods"' "$C/out"; then
         pass "a device's description is restored from pw-dump, joined on the serial"
     else

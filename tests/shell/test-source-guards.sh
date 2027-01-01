@@ -407,13 +407,13 @@ else
         "no function body names cargo"
     lacks "packaging/arch/PKGBUILD" "$RECIPE_CODE" "$CARGO_RE" "no cargo command anywhere in the file"
     for fn in "${fns_found[@]}"; do
-        if grep -E "^$fn: " <<<"$BODIES" | grep -qE '(^|[[:space:]])_steps[[:space:]]+[a-z]+'; then
+        if grep -qE '(^|[[:space:]])_steps[[:space:]]+[a-z]+' < <(grep -E "^$fn: " <<<"$BODIES"); then
             pass "$fn() goes through _steps"
         else
             bad "$fn() does not call _steps"
         fi
     done
-    if grep -E '^_steps: ' <<<"$BODIES" | grep -qE 'packaging/steps\.sh'; then
+    if grep -qE 'packaging/steps\.sh' < <(grep -E '^_steps: ' <<<"$BODIES"); then
         pass "and _steps runs packaging/steps.sh"
     else
         bad "_steps could not be found running packaging/steps.sh; the functions' calls examined nothing"
@@ -650,7 +650,7 @@ lock_patch_holds() {
 # evidence about the advisories it holds, and the first lock shows that it
 # holds them. The skips each name what the machine lacks.
 lock_patch_audited() {
-    local name=$1 records=$2 db audit side lock report row crate old new ids id missing="" scratch
+    local name=$1 records=$2 db audit side lock report row crate old new ids id unlisted="" scratch
     db="${CARGO_HOME:-$HOME/.cargo}/advisory-db"
     audit=$(command -v cargo-audit) || audit=""
     if [[ -z "$audit" ]]; then
@@ -666,11 +666,11 @@ lock_patch_audited() {
     for row in "${LOCK_MOVES[@]}"; do
         read -r crate old new ids <<<"$row"
         for id in ${ids//,/ }; do
-            [[ -f "$db/crates/$crate/$id.md" ]] || missing+=" $id"
+            [[ -f "$db/crates/$crate/$id.md" ]] || unlisted+=" $id"
         done
     done
-    if [[ -n "$missing" ]]; then
-        echo "  skip $name under cargo audit not exercised: the database at $db does not hold$missing"
+    if [[ -n "$unlisted" ]]; then
+        echo "  skip $name under cargo audit not exercised: the database at $db does not hold$unlisted"
         return
     fi
     scratch=$(mktemp -d "${TMPDIR:-/tmp}/jayos-audio-lock.XXXXXX") || {
@@ -859,14 +859,14 @@ else
             continue
         fi
         warned=$(grep -iE 'unknown (key|section)|ignoring' <<<"$read_as")
-        missing=""
+        untaken=""
         for d in 'NoNewPrivileges=' 'LockPersonality=' 'SystemCallArchitectures=' 'RestrictNamespaces=~user'; do
-            grep -qF "✓ $d" <<<"$read_as" || missing+=" $d"
+            grep -qF "✓ $d" <<<"$read_as" || untaken+=" $d"
         done
-        if [[ -z "$warned" && -z "$missing" ]]; then
+        if [[ -z "$warned" && -z "$untaken" ]]; then
             pass "$name: systemd reads every line, and takes the four"
         else
-            bad "$name: systemd does not take it as written:${missing:+ not set:$missing}"
+            bad "$name: systemd does not take it as written:${untaken:+ not set:$untaken}"
             show "$warned"
         fi
     done

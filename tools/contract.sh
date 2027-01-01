@@ -22,7 +22,6 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENGINE="$ROOT/src/jayos-audio"
 SHIM="$ROOT/src/jayos-denoise"
-LIB="$ROOT/src/easyeffects-lib.sh"
 EE="$ROOT/src/easyeffects.sh"
 STEPS="$ROOT/packaging/steps.sh"
 AUDIO_STATE="$ROOT/rust/crates/jayos-audio-tools/src/bin/jayos-audio-state.rs"

@@ -151,7 +151,7 @@ mkdir -p "$MODULES"
 H="$WORK/home"
 STATE="$H/.local/state/jayos-audio/channels.state"
 fresh() {
-    rm -rf "$H" "$ST" "$WORK/run"
+    rm -rf "${H:?}" "${ST:?}" "${WORK:?}/run"
     mkdir -p "$H" "$ST" "$WORK/run"
 }
 engine() { # engine <args...>: OUT and RC, with the stand-ins first on PATH

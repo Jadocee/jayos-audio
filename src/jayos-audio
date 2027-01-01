@@ -211,6 +211,8 @@ ch_set() { kv_set "$CH_STATE_FILE" "$@"; }
 # where a redirection wrote through the link to its target. -T, so that a
 # link to a directory at the name is replaced too, not moved into.
 private_run_dir() {
+    # The mode is for this directory alone: the one above it is the login's.
+    # shellcheck disable=SC2174
     mkdir -p -m 0700 -- "$RUN_DIR" 2>/dev/null || return 1
     [[ -d "$RUN_DIR" && ! -L "$RUN_DIR" && -O "$RUN_DIR" ]]
 }

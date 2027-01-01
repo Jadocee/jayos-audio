@@ -684,6 +684,7 @@ case "${1:-status}" in
             || { echo "easyeffects.sh: jq is not installed, so the status cannot be written" >&2; exit 1; }
         running=false
         ee_running && running=true
+        outs=() ins=()
         preset_names output outs
         preset_names input ins
         # The daemon's three values, each with whether the daemon itself gave
@@ -731,6 +732,7 @@ case "${1:-status}" in
 
     presets)
         require_installed
+        names=()
         preset_names "${2:-output}" names
         (( ${#names[@]} == 0 )) || printf '%s\n' "${names[@]}"
         ;;

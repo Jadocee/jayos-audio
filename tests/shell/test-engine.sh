@@ -132,7 +132,7 @@ mkdir -p "${PLUGIN%/*}" "$MODULES"
 H="$WORK/home"
 STATE="$H/.local/state/jayos-audio/denoise.state"
 fresh() {
-    rm -rf "$H" "$ST" "$WORK/run"
+    rm -rf "${H:?}" "${ST:?}" "${WORK:?}/run"
     mkdir -p "$H" "$ST" "$WORK/run"
 }
 engine() { # engine <args...>: OUT and RC, with the stand-ins first on PATH
@@ -458,7 +458,7 @@ hardware_default alsa_input.usb-Mic
 engine denoise on
 check "on bypasses the DeepFilterNet in it" "true" "$(jq -r '.input["deepfilternet#0"].bypass' "$ee/input/denoise.json")"
 says "and says what it did" "bypassed the DeepFilterNet in EasyEffects' denoise preset" "$OUT"
-check "and the preset is kept" 1 "$(ls "$ee/input" | grep -c '^denoise.json$')"
+check "and the preset is kept" 1 "$([[ -f "$ee/input/denoise.json" ]] && echo 1)"
 engine denoise off
 says_not "a preset already bypassed is not written again" "bypassed the DeepFilterNet" "$OUT"
 
